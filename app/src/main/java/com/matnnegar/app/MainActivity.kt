@@ -3,52 +3,66 @@ package com.matnnegar.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 
-private val Bg = androidx.compose.ui.graphics.Color(0xFF10131B)
-private val Panel = androidx.compose.ui.graphics.Color(0xFF1A1F2B)
-private val Accent = androidx.compose.ui.graphics.Color(0xFF8AA4FF)
+sealed class Screen {
+    object DocumentList : Screen()
+    object Search : Screen()
+    object Settings : Screen()
+    object Contact : Screen()
+    data class Editor(val docId: String) : Screen()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MatnNegarApp() }
+        setContent { MatnNegarRoot() }
     }
 }
 
 @Composable
-fun MatnNegarApp() {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = Bg,
-            surface = Panel,
-            primary = Accent,
-            onBackground = androidx.compose.ui.graphics.Color.White,
-            onSurface = androidx.compose.ui.graphics.Color.White
-        )
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
-            Box(contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "متن‌نگار",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Accent
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "از متن خام تا ساختار زیبا",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 14.sp
-                    )
-                }
-            }
+fun MatnNegarRoot() {
+    val context = LocalContext.current
+    val store = remember { LocalStore(context) }
+    var themeKey by remember { mutableStateOf(store.loadTheme()) }
+    var screen by remember { mutableStateOf<Screen>(Screen.DocumentList) }
+    var refresh by remember { mutableStateOf(0) }
+
+    MatnNegarTheme(themeKey) {
+        when (val s = screen) {
+            is Screen.DocumentList -> DocumentListScreen(
+                store = store,
+                refreshKey = refresh,
+                onOpen = { screen = Screen.Editor(it) },
+                onNew = {
+                    val doc = store.newDocument()
+                    refresh++
+                    screen = Screen.Editor(doc.id)
+                },
+                onSearch = { screen = Screen.Search },
+                onSettings = { screen = Screen.Settings }
+            )
+            is Screen.Editor -> EditorScreen(
+                store = store,
+                docId = s.docId,
+                onBack = { refresh++; screen = Screen.DocumentList }
+            )
+            is Screen.Search -> SearchScreen(
+                store = store,
+                onBack = { screen = Screen.DocumentList },
+                onOpen = { screen = Screen.Editor(it) }
+            )
+            is Screen.Settings -> SettingsScreen(
+                store = store,
+                currentTheme = themeKey,
+                onThemeChange = { themeKey = it; store.saveTheme(it) },
+                onBack = { screen = Screen.DocumentList },
+                onContact = { screen = Screen.Contact }
+            )
+            is Screen.Contact -> ContactScreen(
+                onBack = { screen = Screen.Settings }
+            )
         }
     }
 }
