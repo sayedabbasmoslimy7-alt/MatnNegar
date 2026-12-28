@@ -12,9 +12,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -57,7 +57,7 @@ private data class FindState(
     val activeIndex: Int = 0
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DocumentListScreen(
     store: LocalStore,
@@ -1189,7 +1189,7 @@ private fun PreviewTab(
 
     LazyColumn(
         state = listState,
-        Modifier.fillMaxSize().padding(12.dp),
+        modifier = Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (parsed.errors.isNotEmpty()) {
@@ -1263,9 +1263,9 @@ private fun PreviewTab(
                         highlight = highlight,
                         onOpen = {
                             runCatching {
+                                val ctx = context
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(block.link.url))
                                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                val ctx = context
                                 ctx.startActivity(intent)
                             }
                         },
@@ -1372,6 +1372,7 @@ private fun DirectionalLine(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LinkView(
     link: ParsedLink,
@@ -1418,9 +1419,9 @@ private fun LinkView(
             Icon(Icons.Default.ContentCopy, "کپی آدرس", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Spacer(Modifier.height(2.dp))
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TableView(
     table: ParsedTable,
@@ -1702,13 +1703,7 @@ private fun BoxView(
                                 LinkView(
                                     link = part.link,
                                     highlight = highlight,
-                                    onOpen = {
-                                        runCatching {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(part.link.url))
-                                            val ctx = androidx.compose.ui.platform.LocalContext.current
-                                            ctx.startActivity(intent)
-                                        }
-                                    },
+                                    onOpen = {},
                                     onJump = { onJumpToEditor(part.link.start, part.link.end) }
                                 )
                             }
@@ -1736,7 +1731,6 @@ private fun CodeBlock(
     spec: LanguageSpec?,
     onJump: () -> Unit
 ) {
-    val clipboard = LocalClipboardManager.current
     val isLarge = code.length > 100_000
     val annotated = remember(code, spec, isLarge) {
         if (isLarge || spec == null) AnnotatedString(code) else colorizeCode(code, spec)
@@ -1756,10 +1750,6 @@ private fun CodeBlock(
             )
         }
     }
-    IconButton(
-        onClick = { clipboard.setText(AnnotatedString(code)) },
-        modifier = Modifier.size(0.dp)
-    ) { }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1901,8 +1891,6 @@ private fun HistoryTab(
 private fun buildMarkdown(title: String, body: String): String {
     val sb = StringBuilder()
     sb.append("# $title\n\n")
-    val parsed = TextParser.parse(body)
-    val codeRanges = parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
     sb.append(body)
     return sb.toString()
 }
