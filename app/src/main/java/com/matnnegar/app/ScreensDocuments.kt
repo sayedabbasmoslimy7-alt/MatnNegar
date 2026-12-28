@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
@@ -129,6 +130,7 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
     var body by remember { mutableStateOf(TextFieldValue(doc.body)) }
     var tab by remember { mutableStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
+    var addMenuOpen by remember { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -151,6 +153,7 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
         val newText = text.substring(0, start) + snippet + text.substring(end)
         val pos = start + snippet.length
         body = TextFieldValue(newText, TextRange(pos, pos))
+        tab = 0
     }
 
     Scaffold(
@@ -163,6 +166,51 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { addMenuOpen = true }) {
+                            Icon(Icons.Default.Add, "درج")
+                        }
+                        DropdownMenu(
+                            expanded = addMenuOpen,
+                            onDismissRequest = { addMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("جعبه خالی") },
+                                onClick = {
+                                    addMenuOpen = false
+                                    insertAtCursor("\"\"\"[عنوان]\n\n\"\"\"\n")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("جعبه کد Python") },
+                                onClick = {
+                                    addMenuOpen = false
+                                    insertAtCursor("\"\"\"[python]\n\n\"\"\"\n")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("پیام کاربر") },
+                                onClick = {
+                                    addMenuOpen = false
+                                    insertAtCursor("[USER]\n\n[/USER]\n")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("پیام برنامه") },
+                                onClick = {
+                                    addMenuOpen = false
+                                    insertAtCursor("[PROGRAM]\n\n[/PROGRAM]\n")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("یال درختی") },
+                                onClick = {
+                                    addMenuOpen = false
+                                    insertAtCursor("A --> B\n")
+                                }
+                            )
+                        }
+                    }
                     IconButton(onClick = { save() }) { Icon(Icons.Default.Save, "ذخیره") }
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "بیشتر") }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -201,54 +249,7 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        floatingActionButton = {
-            if (tab == 0) {
-                var expanded by remember { mutableStateOf(false) }
-                Box {
-                    FloatingActionButton(onClick = { expanded = true }) {
-                        Icon(Icons.Default.Add, "درج")
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text("جعبه خالی") },
-                            onClick = {
-                                expanded = false
-                                insertAtCursor("\"\"\"[عنوان]\n\n\"\"\"\n")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("جعبه کد Python") },
-                            onClick = {
-                                expanded = false
-                                insertAtCursor("\"\"\"[python]\n\n\"\"\"\n")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("پیام کاربر") },
-                            onClick = {
-                                expanded = false
-                                insertAtCursor("[USER]\n\n[/USER]\n")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("پیام برنامه") },
-                            onClick = {
-                                expanded = false
-                                insertAtCursor("[PROGRAM]\n\n[/PROGRAM]\n")
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("یال درختی") },
-                            onClick = {
-                                expanded = false
-                                insertAtCursor("A --> B\n")
-                            }
-                        )
-                    }
-                }
-            }
-        }
+        snackbarHost = { SnackbarHost(snackbarHost) }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             TabRow(selectedTabIndex = tab) {
@@ -351,13 +352,69 @@ private class SyntaxLtrTransformation : VisualTransformation {
     }
 }
 
+private data class TreeEdge(val start: Int, val end: Int, val from: String, val to: String)
+private data class TreeBlockSpan(val start: Int, val end: Int, val edges: List<Pair<String, String>>)
+
 private sealed class PreviewBlock {
     data class Plain(val text: String) : PreviewBlock()
     data class BoxBlock(val box: ParsedBox) : PreviewBlock()
     data class MessageBlock(val msg: ParsedMessage) : PreviewBlock()
+    data class TreeBlock(val edges: List<Pair<String, String>>, val start: Int, val end: Int) : PreviewBlock()
 }
 
-private fun buildPreviewBlocks(source: String, parsed: ParseResult): List<PreviewBlock> {
+private fun scanTreeEdges(source: String): List<TreeEdge> {
+    val regex = Regex("""^\s*(.+?)\s*-->\s*(.+?)\s*$""")
+    val result = mutableListOf<TreeEdge>()
+    var pos = 0
+    while (pos <= source.length) {
+        val nl = source.indexOf('\n', pos)
+        val lineEnd = if (nl == -1) source.length else nl
+        val line = source.substring(pos, lineEnd)
+        val m = regex.matchEntire(line)
+        if (m != null) {
+            val from = m.groupValues[1].trim()
+            val to = m.groupValues[2].trim()
+            if (from.isNotEmpty() && to.isNotEmpty()) {
+                result.add(TreeEdge(pos, lineEnd, from, to))
+            }
+        }
+        if (nl == -1) break
+        pos = nl + 1
+    }
+    return result
+}
+
+private fun groupTreeBlocks(edges: List<TreeEdge>, source: String): List<TreeBlockSpan> {
+    if (edges.isEmpty()) return emptyList()
+    val blocks = mutableListOf<TreeBlockSpan>()
+    var currentEdges = mutableListOf<Pair<String, String>>()
+    var blockStart = edges.first().start
+    var blockEnd = edges.first().end
+    var prevEnd = edges.first().end
+    currentEdges.add(edges.first().from to edges.first().to)
+    for (i in 1 until edges.size) {
+        val e = edges[i]
+        val between = source.substring(prevEnd, e.start)
+        if (between.trim().isEmpty()) {
+            currentEdges.add(e.from to e.to)
+            blockEnd = e.end
+        } else {
+            blocks.add(TreeBlockSpan(blockStart, blockEnd, currentEdges.toList()))
+            currentEdges = mutableListOf(e.from to e.to)
+            blockStart = e.start
+            blockEnd = e.end
+        }
+        prevEnd = e.end
+    }
+    blocks.add(TreeBlockSpan(blockStart, blockEnd, currentEdges.toList()))
+    return blocks
+}
+
+private fun buildPreviewBlocks(
+    source: String,
+    parsed: ParseResult,
+    treeBlocks: List<TreeBlockSpan>
+): List<PreviewBlock> {
     val events = mutableListOf<Pair<Int, PreviewBlock>>()
     parsed.boxes.forEach { events.add(it.startOffset to PreviewBlock.BoxBlock(it)) }
     parsed.messages.forEach { msg ->
@@ -366,7 +423,14 @@ private fun buildPreviewBlocks(source: String, parsed: ParseResult): List<Previe
         }
         if (!insideBox) events.add(msg.startOffset to PreviewBlock.MessageBlock(msg))
     }
+    treeBlocks.forEach { tb ->
+        val insideBox = parsed.boxes.any {
+            tb.start >= it.startOffset && tb.end <= it.endOffset
+        }
+        if (!insideBox) events.add(tb.start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
+    }
     events.sortBy { it.first }
+
     val result = mutableListOf<PreviewBlock>()
     var pos = 0
     events.forEach { (start0, block) ->
@@ -376,6 +440,7 @@ private fun buildPreviewBlocks(source: String, parsed: ParseResult): List<Previe
         val end = when (block) {
             is PreviewBlock.BoxBlock -> block.box.endOffset
             is PreviewBlock.MessageBlock -> block.msg.endOffset
+            is PreviewBlock.TreeBlock -> block.end
             else -> start
         }
         pos = maxOf(pos, end.coerceIn(0, source.length))
@@ -387,7 +452,8 @@ private fun buildPreviewBlocks(source: String, parsed: ParseResult): List<Previe
 private fun buildBoxParts(
     box: ParsedBox,
     source: String,
-    allMessages: List<ParsedMessage>
+    allMessages: List<ParsedMessage>,
+    treeBlocks: List<TreeBlockSpan>
 ): List<PreviewBlock> {
     val closedWithTriple = box.endOffset in 3..source.length &&
         source.substring(box.endOffset - 3, box.endOffset) == "\"\"\""
@@ -405,6 +471,14 @@ private fun buildBoxParts(
             if (!inChild) events.add(msg.startOffset to PreviewBlock.MessageBlock(msg))
         }
     }
+    treeBlocks.forEach { tb ->
+        if (tb.start >= start && tb.end <= end) {
+            val inChild = box.children.any {
+                tb.start >= it.startOffset && tb.end <= it.endOffset
+            }
+            if (!inChild) events.add(tb.start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
+        }
+    }
     events.sortBy { it.first }
 
     val result = mutableListOf<PreviewBlock>()
@@ -416,6 +490,7 @@ private fun buildBoxParts(
         val blockEnd = when (block) {
             is PreviewBlock.BoxBlock -> block.box.endOffset
             is PreviewBlock.MessageBlock -> block.msg.endOffset
+            is PreviewBlock.TreeBlock -> block.end
             else -> s
         }
         pos = maxOf(pos, blockEnd.coerceIn(0, end))
@@ -427,8 +502,10 @@ private fun buildBoxParts(
 @Composable
 private fun PreviewTab(source: String) {
     val parsed = remember(source) { TextParser.parse(source) }
-    val blocks = remember(source, parsed) { buildPreviewBlocks(source, parsed) }
-    val roots = remember(parsed.treeEdges) { TextParser.treeRoots(parsed.treeEdges) }
+    val treeBlocks = remember(source) { groupTreeBlocks(scanTreeEdges(source), source) }
+    val blocks = remember(source, parsed, treeBlocks) {
+        buildPreviewBlocks(source, parsed, treeBlocks)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(12.dp),
@@ -459,30 +536,25 @@ private fun PreviewTab(source: String) {
             when (block) {
                 is PreviewBlock.Plain -> {
                     Column(Modifier.fillMaxWidth()) {
-                        val lines = block.text.split("\n")
-                        for (line in lines) {
+                        for (line in block.text.split("\n")) {
                             DirectionalLine(line)
                         }
                     }
                 }
 
                 is PreviewBlock.BoxBlock -> {
-                    BoxView(block.box, source, parsed.messages, 0)
+                    BoxView(block.box, source, parsed.messages, treeBlocks, 0)
                 }
 
                 is PreviewBlock.MessageBlock -> {
                     if (block.msg.role == "user") UserBubble(block.msg.content)
                     else ProgramMessage(block.msg.content)
                 }
-            }
-        }
 
-        if (parsed.treeEdges.isNotEmpty()) {
-            item {
-                Spacer(Modifier.height(8.dp))
-                Text("درخت", fontWeight = FontWeight.Bold)
+                is PreviewBlock.TreeBlock -> {
+                    TreeBlockView(block.edges)
+                }
             }
-            items(roots) { TreeRootNode(it, 0) }
         }
     }
 }
@@ -509,8 +581,10 @@ private fun BoxView(
     box: ParsedBox,
     source: String,
     messages: List<ParsedMessage>,
+    treeBlocks: List<TreeBlockSpan>,
     indent: Int
 ) {
+    val clipboard = LocalClipboardManager.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -518,36 +592,60 @@ private fun BoxView(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(Modifier.padding(10.dp).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("📦", fontSize = 14.sp)
-                Spacer(Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
                     box.title ?: "(بدون عنوان)",
-                    fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.SemiBold
+                    fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
+                IconButton(
+                    onClick = { clipboard.setText(AnnotatedString(box.rawBody)) },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        "کپی بدنه جعبه",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            val parts = buildBoxParts(box, source, messages)
+            Spacer(Modifier.height(4.dp))
+            val parts = buildBoxParts(box, source, messages, treeBlocks)
             for (part in parts) {
                 when (part) {
                     is PreviewBlock.Plain -> {
-                        val lines = part.text.split("\n")
-                        for (line in lines) {
+                        for (line in part.text.split("\n")) {
                             DirectionalLine(line)
                         }
                     }
 
                     is PreviewBlock.BoxBlock -> {
-                        BoxView(part.box, source, messages, indent + 1)
+                        BoxView(part.box, source, messages, treeBlocks, indent + 1)
                     }
 
                     is PreviewBlock.MessageBlock -> {
                         if (part.msg.role == "user") UserBubble(part.msg.content)
                         else ProgramMessage(part.msg.content)
                     }
+
+                    is PreviewBlock.TreeBlock -> {
+                        TreeBlockView(part.edges)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TreeBlockView(edges: List<Pair<String, String>>) {
+    val roots = remember(edges) { TextParser.treeRoots(edges) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        roots.forEach { TreeRootNode(it, 0) }
     }
 }
 
