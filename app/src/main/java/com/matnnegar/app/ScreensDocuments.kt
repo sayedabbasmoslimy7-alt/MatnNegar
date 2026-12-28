@@ -14,10 +14,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -52,11 +59,19 @@ fun DocumentListScreen(
         if (currentDocs.isEmpty()) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Description, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Default.Description, null,
+                        Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Spacer(Modifier.height(16.dp))
                     Text("هنوز سندی ندارید", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Text("روی + بزنید تا اولین سند را بسازید", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text(
+                        "روی + بزنید تا اولین سند را بسازید",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
                 }
             }
         } else {
@@ -78,11 +93,19 @@ fun DocumentListScreen(
                                 Text(
                                     doc.body.take(80).ifBlank { "سند خالی" }.replace('\n', ' '),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 12.sp, maxLines = 2
+                                    fontSize = 12.sp,
+                                    maxLines = 2
                                 )
                             }
-                            IconButton(onClick = { store.deleteDocument(doc.id); localRefresh++ }) {
-                                Icon(Icons.Default.Delete, "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = {
+                                store.deleteDocument(doc.id)
+                                localRefresh++
+                            }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    "حذف",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -145,15 +168,34 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text("خروجی TXT") },
-                            onClick = { menuOpen = false; shareText(context, title, body.text, "text/plain") }
+                            onClick = {
+                                menuOpen = false
+                                shareText(context, title, body.text, "text/plain")
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("خروجی JSON") },
-                            onClick = { menuOpen = false; shareText(context, "$title.json", buildJson(title, body.text), "application/json") }
+                            onClick = {
+                                menuOpen = false
+                                shareText(
+                                    context,
+                                    "$title.json",
+                                    buildJson(title, body.text),
+                                    "application/json"
+                                )
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("خروجی HTML") },
-                            onClick = { menuOpen = false; shareText(context, "$title.html", buildHtml(title, body.text), "text/html") }
+                            onClick = {
+                                menuOpen = false
+                                shareText(
+                                    context,
+                                    "$title.html",
+                                    buildHtml(title, body.text),
+                                    "text/html"
+                                )
+                            }
                         )
                     }
                 }
@@ -164,27 +206,44 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
             if (tab == 0) {
                 var expanded by remember { mutableStateOf(false) }
                 Box {
-                    FloatingActionButton(onClick = { expanded = true }) { Icon(Icons.Default.Add, "درج") }
+                    FloatingActionButton(onClick = { expanded = true }) {
+                        Icon(Icons.Default.Add, "درج")
+                    }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         DropdownMenuItem(
                             text = { Text("جعبه خالی") },
-                            onClick = { expanded = false; insertAtCursor("\"\"\"[عنوان]\n\n\"\"\"\n") }
+                            onClick = {
+                                expanded = false
+                                insertAtCursor("\"\"\"[عنوان]\n\n\"\"\"\n")
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("جعبه کد Python") },
-                            onClick = { expanded = false; insertAtCursor("\"\"\"[python]\n\n\"\"\"\n") }
+                            onClick = {
+                                expanded = false
+                                insertAtCursor("\"\"\"[python]\n\n\"\"\"\n")
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("پیام کاربر") },
-                            onClick = { expanded = false; insertAtCursor("[USER]\n\n[/USER]\n") }
+                            onClick = {
+                                expanded = false
+                                insertAtCursor("[USER]\n\n[/USER]\n")
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("پیام برنامه") },
-                            onClick = { expanded = false; insertAtCursor("[PROGRAM]\n\n[/PROGRAM]\n") }
+                            onClick = {
+                                expanded = false
+                                insertAtCursor("[PROGRAM]\n\n[/PROGRAM]\n")
+                            }
                         )
                         DropdownMenuItem(
                             text = { Text("یال درختی") },
-                            onClick = { expanded = false; insertAtCursor("A --> B\n") }
+                            onClick = {
+                                expanded = false
+                                insertAtCursor("A --> B\n")
+                            }
                         )
                     }
                 }
@@ -231,15 +290,146 @@ private fun EditorTab(
             onValueChange = onBody,
             label = { Text("متن") },
             modifier = Modifier.fillMaxSize(),
-            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+            visualTransformation = SyntaxLtrTransformation(),
+            textStyle = LocalTextStyle.current.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp
+            )
         )
     }
+}
+
+private fun isLtrLine(line: String): Boolean {
+    val t = line.trimStart()
+    if (t.isEmpty()) return false
+    val c = t[0]
+    return c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' ||
+        t.startsWith("\"\"\"") ||
+        t.startsWith("[USER]") || t.startsWith("[/USER]") ||
+        t.startsWith("[PROGRAM]") || t.startsWith("[/PROGRAM]") ||
+        t.startsWith("[") || t.startsWith("]") ||
+        t.startsWith("{") || t.startsWith("<")
+}
+
+private class SyntaxLtrTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val sb = StringBuilder()
+        val map = IntArray(raw.length + 1)
+        var lineStart = 0
+        while (true) {
+            val nl = raw.indexOf('\n', lineStart)
+            val lineEnd = if (nl == -1) raw.length else nl
+            val line = raw.substring(lineStart, lineEnd)
+            if (isLtrLine(line)) sb.append('\u200E')
+            val transStart = sb.length
+            sb.append(line)
+            for (k in lineStart..lineEnd) {
+                map[k] = transStart + (k - lineStart)
+            }
+            if (nl == -1) break
+            sb.append('\n')
+            lineStart = nl + 1
+        }
+        val transformed = AnnotatedString(sb.toString())
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val o = offset.coerceIn(0, raw.length)
+                return map[o]
+            }
+
+            override fun transformedToOriginal(offset: Int): Int {
+                val t = offset.coerceIn(0, sb.length)
+                var best = 0
+                for (i in map.indices) {
+                    if (map[i] <= t) best = i else break
+                }
+                return best
+            }
+        }
+        return TransformedText(transformed, mapping)
+    }
+}
+
+private sealed class PreviewBlock {
+    data class Plain(val text: String) : PreviewBlock()
+    data class BoxBlock(val box: ParsedBox) : PreviewBlock()
+    data class MessageBlock(val msg: ParsedMessage) : PreviewBlock()
+}
+
+private fun buildPreviewBlocks(source: String, parsed: ParseResult): List<PreviewBlock> {
+    val events = mutableListOf<Pair<Int, PreviewBlock>>()
+    parsed.boxes.forEach { events.add(it.startOffset to PreviewBlock.BoxBlock(it)) }
+    parsed.messages.forEach { msg ->
+        val insideBox = parsed.boxes.any {
+            msg.startOffset >= it.startOffset && msg.endOffset <= it.endOffset
+        }
+        if (!insideBox) events.add(msg.startOffset to PreviewBlock.MessageBlock(msg))
+    }
+    events.sortBy { it.first }
+    val result = mutableListOf<PreviewBlock>()
+    var pos = 0
+    events.forEach { (start0, block) ->
+        val start = start0.coerceIn(pos, source.length)
+        if (start > pos) result.add(PreviewBlock.Plain(source.substring(pos, start)))
+        result.add(block)
+        val end = when (block) {
+            is PreviewBlock.BoxBlock -> block.box.endOffset
+            is PreviewBlock.MessageBlock -> block.msg.endOffset
+            else -> start
+        }
+        pos = maxOf(pos, end.coerceIn(0, source.length))
+    }
+    if (pos < source.length) result.add(PreviewBlock.Plain(source.substring(pos)))
+    return result
+}
+
+private fun buildBoxParts(
+    box: ParsedBox,
+    source: String,
+    allMessages: List<ParsedMessage>
+): List<PreviewBlock> {
+    val closedWithTriple = box.endOffset in 3..source.length &&
+        source.substring(box.endOffset - 3, box.endOffset) == "\"\"\""
+    val bodyEnd = if (closedWithTriple) box.endOffset - 3 else box.endOffset
+    val start = box.titleEndOffset.coerceIn(0, source.length)
+    val end = bodyEnd.coerceIn(start, source.length)
+
+    val events = mutableListOf<Pair<Int, PreviewBlock>>()
+    box.children.forEach { events.add(it.startOffset to PreviewBlock.BoxBlock(it)) }
+    allMessages.forEach { msg ->
+        if (msg.startOffset >= start && msg.endOffset <= end) {
+            val inChild = box.children.any {
+                msg.startOffset >= it.startOffset && msg.endOffset <= it.endOffset
+            }
+            if (!inChild) events.add(msg.startOffset to PreviewBlock.MessageBlock(msg))
+        }
+    }
+    events.sortBy { it.first }
+
+    val result = mutableListOf<PreviewBlock>()
+    var pos = start
+    events.forEach { (s0, block) ->
+        val s = s0.coerceIn(pos, end)
+        if (s > pos) result.add(PreviewBlock.Plain(source.substring(pos, s)))
+        result.add(block)
+        val blockEnd = when (block) {
+            is PreviewBlock.BoxBlock -> block.box.endOffset
+            is PreviewBlock.MessageBlock -> block.msg.endOffset
+            else -> s
+        }
+        pos = maxOf(pos, blockEnd.coerceIn(0, end))
+    }
+    if (pos < end) result.add(PreviewBlock.Plain(source.substring(pos, end)))
+    return result
 }
 
 @Composable
 private fun PreviewTab(source: String) {
     val parsed = remember(source) { TextParser.parse(source) }
+    val blocks = remember(source, parsed) { buildPreviewBlocks(source, parsed) }
     val roots = remember(parsed.treeEdges) { TextParser.treeRoots(parsed.treeEdges) }
+
     LazyColumn(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -248,47 +438,116 @@ private fun PreviewTab(source: String) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(12.dp).fillMaxWidth()) {
-                        Text("خطاها", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(
+                            "خطاها",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
                         parsed.errors.forEach {
-                            Text("خط ${it.line}: ${it.message}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(
+                                "خط ${it.line}: ${it.message}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
                         }
                     }
                 }
             }
         }
-        if (parsed.boxes.isNotEmpty()) {
-            item { Text("ساختار جعبه‌ها", fontWeight = FontWeight.Bold) }
-            items(parsed.boxes) { box -> BoxTreeNode(box, 0) }
-        }
-        if (parsed.messages.isNotEmpty()) {
-            item { Text("پیام‌ها", fontWeight = FontWeight.Bold) }
-            items(parsed.messages) { msg ->
-                if (msg.role == "user") UserBubble(msg.content)
-                else ProgramMessage(msg.content)
+
+        items(blocks) { block ->
+            when (block) {
+                is PreviewBlock.Plain -> {
+                    Column(Modifier.fillMaxWidth()) {
+                        val lines = block.text.split("\n")
+                        for (line in lines) {
+                            DirectionalLine(line)
+                        }
+                    }
+                }
+
+                is PreviewBlock.BoxBlock -> {
+                    BoxView(block.box, source, parsed.messages, 0)
+                }
+
+                is PreviewBlock.MessageBlock -> {
+                    if (block.msg.role == "user") UserBubble(block.msg.content)
+                    else ProgramMessage(block.msg.content)
+                }
             }
         }
+
         if (parsed.treeEdges.isNotEmpty()) {
-            item { Text("درخت", fontWeight = FontWeight.Bold) }
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text("درخت", fontWeight = FontWeight.Bold)
+            }
             items(roots) { TreeRootNode(it, 0) }
-        }
-        if (parsed.boxes.isEmpty() && parsed.messages.isEmpty() && parsed.treeEdges.isEmpty() && parsed.errors.isEmpty()) {
-            item { Text("چیزی برای نمایش نیست", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 @Composable
-private fun BoxTreeNode(box: ParsedBox, indent: Int) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = (indent * 14).dp, top = 3.dp, bottom = 3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("📦", fontSize = 14.sp)
-            Spacer(Modifier.width(6.dp))
-            Text(box.title ?: "(بدون عنوان)", fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.Normal)
+private fun DirectionalLine(line: String) {
+    val ltr = isLtrLine(line)
+    val dir = if (ltr) LayoutDirection.Ltr else LayoutDirection.Rtl
+    CompositionLocalProvider(LocalLayoutDirection provides dir) {
+        Text(
+            text = line.ifEmpty { " " },
+            modifier = Modifier.fillMaxWidth(),
+            style = LocalTextStyle.current.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp
+            ),
+            textAlign = TextAlign.Start
+        )
+    }
+}
+
+@Composable
+private fun BoxView(
+    box: ParsedBox,
+    source: String,
+    messages: List<ParsedMessage>,
+    indent: Int
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = (indent * 12).dp, top = 4.dp, bottom = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.padding(10.dp).fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📦", fontSize = 14.sp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    box.title ?: "(بدون عنوان)",
+                    fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            val parts = buildBoxParts(box, source, messages)
+            for (part in parts) {
+                when (part) {
+                    is PreviewBlock.Plain -> {
+                        val lines = part.text.split("\n")
+                        for (line in lines) {
+                            DirectionalLine(line)
+                        }
+                    }
+
+                    is PreviewBlock.BoxBlock -> {
+                        BoxView(part.box, source, messages, indent + 1)
+                    }
+
+                    is PreviewBlock.MessageBlock -> {
+                        if (part.msg.role == "user") UserBubble(part.msg.content)
+                        else ProgramMessage(part.msg.content)
+                    }
+                }
+            }
         }
-        box.children.forEach { BoxTreeNode(it, indent + 1) }
     }
 }
 
@@ -300,7 +559,11 @@ private fun UserBubble(content: String) {
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(0.85f)
         ) {
-            Text(content, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                content,
+                Modifier.padding(12.dp),
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }
@@ -314,11 +577,20 @@ private fun ProgramMessage(content: String) {
 
 @Composable
 private fun TreeRootNode(node: TreeNode, indent: Int) {
-    Column {
-        Row(Modifier.padding(start = (indent * 14).dp, top = 2.dp, bottom = 2.dp)) {
-            Text("•", color = MaterialTheme.colorScheme.primary)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = (indent * 16).dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (indent == 0) "•" else "↳",
+                color = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.width(6.dp))
-            Text(node.name, fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.Normal)
+            Text(
+                node.name,
+                fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.Normal
+            )
         }
         node.children.forEach { TreeRootNode(it, indent + 1) }
     }
@@ -330,23 +602,42 @@ private fun HistoryTab(store: LocalStore, docId: String, onRestore: (TfRevision)
     val revs = remember(refresh) { store.revisions(docId) }
     if (revs.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("هنوز نسخه‌ای ذخیره نشده", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "هنوز نسخه‌ای ذخیره نشده",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         items(revs, key = { it.id }) { rev ->
             val date = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(rev.timestamp))
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(rev.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(date, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(rev.body.take(60).replace('\n', ' '), fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Text(
+                            date,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            rev.body.take(60).replace('\n', ' '),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
                     }
-                    TextButton(onClick = { onRestore(rev); refresh++ }) { Text("بازیابی") }
+                    TextButton(onClick = { onRestore(rev); refresh++ }) {
+                        Text("بازیابی")
+                    }
                 }
             }
         }
