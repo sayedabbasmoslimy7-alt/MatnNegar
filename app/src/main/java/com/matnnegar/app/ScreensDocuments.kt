@@ -1,8 +1,8 @@
 package com.matnnegar.app
 
-import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -135,10 +135,7 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    BackHandler {
-        save(silent = true)
-        onBack()
-    }
+
     fun save(silent: Boolean = false) {
         val updated = doc.copy(
             title = title.ifBlank { "بدون عنوان" },
@@ -147,6 +144,11 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
         )
         store.saveDocument(updated)
         if (!silent) scope.launch { snackbarHost.showSnackbar("ذخیره شد") }
+    }
+
+    BackHandler {
+        save(silent = true)
+        onBack()
     }
 
     fun insertAtCursor(snippet: String) {
