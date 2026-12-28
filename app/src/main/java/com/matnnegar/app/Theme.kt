@@ -9,7 +9,8 @@ enum class AppTheme(val key: String, val label: String) {
     DARK("dark", "تیره"),
     LIGHT("light", "روشن"),
     BLUE_NIGHT("blue_night", "آبی شبانه"),
-    SYSTEM("system", "پیش‌فرض سیستم")
+    SYSTEM("system", "پیش‌فرض سیستم"),
+    AUTO("auto", "شب خودکار")
 }
 
 private val DarkColors = darkColorScheme(
@@ -63,16 +64,13 @@ private val BlueNightColors = darkColorScheme(
 @Composable
 fun MatnNegarTheme(themeKey: String, content: @Composable () -> Unit) {
     val theme = AppTheme.values().firstOrNull { it.key == themeKey } ?: AppTheme.DARK
-    val dark = when (theme) {
-        AppTheme.DARK -> true
-        AppTheme.LIGHT -> false
-        AppTheme.BLUE_NIGHT -> true
-        AppTheme.SYSTEM -> isSystemInDarkTheme()
-    }
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val isNight = hour >= 22 || hour < 6
     val colors = when (theme) {
         AppTheme.LIGHT -> LightColors
         AppTheme.BLUE_NIGHT -> BlueNightColors
-        AppTheme.SYSTEM -> if (dark) DarkColors else LightColors
+        AppTheme.SYSTEM -> if (isSystemInDarkTheme()) DarkColors else LightColors
+        AppTheme.AUTO -> if (isNight) DarkColors else LightColors
         AppTheme.DARK -> DarkColors
     }
     MaterialTheme(colorScheme = colors, content = content)
