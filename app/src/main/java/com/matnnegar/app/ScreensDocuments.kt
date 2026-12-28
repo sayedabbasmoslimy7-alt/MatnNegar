@@ -239,6 +239,7 @@ private fun EditorTab(
 @Composable
 private fun PreviewTab(source: String) {
     val parsed = remember(source) { TextParser.parse(source) }
+    val roots = remember(parsed.treeEdges) { TextParser.treeRoots(parsed.treeEdges) }
     LazyColumn(
         Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -268,7 +269,6 @@ private fun PreviewTab(source: String) {
         }
         if (parsed.treeEdges.isNotEmpty()) {
             item { Text("درخت", fontWeight = FontWeight.Bold) }
-            val roots = remember(parsed.treeEdges) { TextParser.treeRoots(parsed.treeEdges) }
             items(roots) { TreeRootNode(it, 0) }
         }
         if (parsed.boxes.isEmpty() && parsed.messages.isEmpty() && parsed.treeEdges.isEmpty() && parsed.errors.isEmpty()) {
