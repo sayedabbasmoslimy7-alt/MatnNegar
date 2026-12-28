@@ -23,7 +23,9 @@ data class ParsedBox(
     val endOffset: Int,
     val titleEndOffset: Int,
     val rawBody: String,
-    val children: List<ParsedBox>
+    val children: List<ParsedBox>,
+    val isCode: Boolean = false,
+    val language: String? = null
 )
 
 data class ParsedMessage(
@@ -39,12 +41,55 @@ data class ParseError(
     val line: Int
 )
 
+data class ParsedLink(
+    val start: Int,
+    val end: Int,
+    val displayText: String,
+    val url: String,
+    val keyword: String
+)
+
+data class ParsedHeading(
+    val level: Int,
+    val text: String,
+    val start: Int,
+    val end: Int
+)
+
+data class ParsedDivider(
+    val start: Int,
+    val end: Int
+)
+
+data class ParsedTableCell(
+    val text: String,
+    val start: Int,
+    val end: Int
+)
+
+data class ParsedTableRow(
+    val cells: List<ParsedTableCell>,
+    val start: Int,
+    val end: Int
+)
+
+data class ParsedTable(
+    val header: List<ParsedTableCell>,
+    val rows: List<ParsedTableRow>,
+    val start: Int,
+    val end: Int
+)
+
 data class ParseResult(
     val boxes: List<ParsedBox>,
     val allBoxes: List<ParsedBox>,
     val messages: List<ParsedMessage>,
     val errors: List<ParseError>,
-    val treeEdges: List<Pair<String, String>>
+    val treeEdges: List<Pair<String, String>>,
+    val links: List<ParsedLink> = emptyList(),
+    val headings: List<ParsedHeading> = emptyList(),
+    val dividers: List<ParsedDivider> = emptyList(),
+    val tables: List<ParsedTable> = emptyList()
 )
 
 data class SearchHit(
