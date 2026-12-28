@@ -135,7 +135,10 @@ fun EditorScreen(store: LocalStore, docId: String, onBack: () -> Unit) {
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-
+    BackHandler {
+        save(silent = true)
+        onBack()
+    }
     fun save(silent: Boolean = false) {
         val updated = doc.copy(
             title = title.ifBlank { "بدون عنوان" },
