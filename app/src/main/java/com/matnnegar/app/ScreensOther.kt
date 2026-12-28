@@ -2,6 +2,7 @@ package com.matnnegar.app
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,8 @@ import kotlinx.coroutines.launch
 fun SearchScreen(store: LocalStore, onBack: () -> Unit, onOpen: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     val hits = remember(query) { store.search(query) }
+
+    BackHandler { onBack() }
 
     Scaffold(
         topBar = {
@@ -66,7 +69,11 @@ fun SearchScreen(store: LocalStore, onBack: () -> Unit, onOpen: (String) -> Unit
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(hit.documentTitle, fontWeight = FontWeight.SemiBold)
-                                Text(hit.snippet, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    hit.snippet,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -85,6 +92,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onContact: () -> Unit
 ) {
+    BackHandler { onBack() }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -103,7 +112,10 @@ fun SettingsScreen(
                     Modifier.fillMaxWidth().clickable { onThemeChange(theme.key) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadioButton(selected = currentTheme == theme.key, onClick = { onThemeChange(theme.key) })
+                    RadioButton(
+                        selected = currentTheme == theme.key,
+                        onClick = { onThemeChange(theme.key) }
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(theme.label)
                 }
@@ -119,9 +131,17 @@ fun SettingsScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("تماس با ما", fontWeight = FontWeight.SemiBold)
-                    Text("ارسال پیام به سازنده", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "ارسال پیام به سازنده",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Icon(Icons.Default.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    Icons.Default.ChevronLeft,
+                    null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -135,6 +155,8 @@ fun ContactScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    BackHandler { onBack() }
 
     Scaffold(
         topBar = {
