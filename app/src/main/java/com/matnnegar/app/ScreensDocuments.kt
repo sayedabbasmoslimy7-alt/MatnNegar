@@ -283,7 +283,12 @@ private fun EditorTab(
     body: TextFieldValue,
     onBody: (TextFieldValue) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(12.dp)
+    ) {
         OutlinedTextField(
             value = title,
             onValueChange = onTitle,
