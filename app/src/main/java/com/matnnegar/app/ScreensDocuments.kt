@@ -57,7 +57,7 @@ private data class FindState(
     val activeIndex: Int = 0
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentListScreen(
     store: LocalStore,
@@ -105,11 +105,9 @@ fun DocumentListScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {},
-                modifier = Modifier.combinedClickable(
-                    onClick = onNew,
-                    onLongClick = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallFloatingActionButton(
+                    onClick = {
                         val now = java.util.Calendar.getInstance()
                         val title = "یادداشت %04d/%02d/%02d %02d:%02d".format(
                             now.get(java.util.Calendar.YEAR),
@@ -126,8 +124,11 @@ fun DocumentListScreen(
                         localRefresh++
                         onOpen(doc.id)
                     }
-                )
-            ) { Icon(Icons.Default.Add, "سند جدید") }
+                ) { Icon(Icons.Default.Edit, "یادداشت سریع") }
+                FloatingActionButton(onClick = onNew) {
+                    Icon(Icons.Default.Add, "سند جدید")
+                }
+            }
         }
     ) { padding ->
         if (docs.isEmpty()) {
@@ -1701,8 +1702,8 @@ private fun BoxView(
                                     link = part.link,
                                     highlight = highlight,
                                     onJump = { onJumpToEditor(linkStart, linkEnd) }
-                                    )
-                                }
+                                )
+                            }
 
                             is PreviewBlock.Table -> {
                                 TableView(
