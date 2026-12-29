@@ -663,7 +663,10 @@ fun EditorScreen(
                         onRedo = ::redo,
                         focusMode = focusMode,
                         onToggleFocusMode = { focusMode = !focusMode },
-                        codeRanges = parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
+                        codeRanges = parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset },
+                        addMenuOpen = addMenuOpen,
+                        onAddMenuOpen = { addMenuOpen = it },
+                        onInsert = { insertAtCursor(it) }
                     )
                     1 -> PreviewTab(
                         source = body.text,
@@ -854,7 +857,10 @@ private fun EditorTab(
     onRedo: () -> Unit,
     focusMode: Boolean,
     onToggleFocusMode: () -> Unit,
-    codeRanges: List<Pair<Int, Int>>
+    codeRanges: List<Pair<Int, Int>>,
+    addMenuOpen: Boolean,
+    onAddMenuOpen: (Boolean) -> Unit,
+    onInsert: (String) -> Unit
 ) {
     Column(
         Modifier
@@ -884,6 +890,54 @@ private fun EditorTab(
                 Text("ازنو", fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
+            if (focusMode) {
+                Box {
+                    IconButton(onClick = { onAddMenuOpen(true) }) {
+                        Icon(Icons.Default.Add, "درج")
+                    }
+                    DropdownMenu(
+                        expanded = addMenuOpen,
+                        onDismissRequest = { onAddMenuOpen(false) }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("جعبه خالی") },
+                            onClick = { onAddMenuOpen(false); onInsert("\"\"\"[عنوان]\n\n\"\"\"\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("جعبه کد Python") },
+                            onClick = { onAddMenuOpen(false); onInsert("\"\"\"[python]\n\n\"\"\"\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("پیام کاربر") },
+                            onClick = { onAddMenuOpen(false); onInsert("[کاربر]\n\n[/کاربر]\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("پیام برنامه") },
+                            onClick = { onAddMenuOpen(false); onInsert("[برنامه]\n\n[/برنامه]\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("پیوند") },
+                            onClick = { onAddMenuOpen(false); onInsert("پیوند[متن](https://)\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("یال درختی") },
+                            onClick = { onAddMenuOpen(false); onInsert("A --> B\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("جدول خالی") },
+                            onClick = { onAddMenuOpen(false); onInsert("| ستون ۱ | ستون ۲ |\n----\n|        |        |\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("خط جداکننده") },
+                            onClick = { onAddMenuOpen(false); onInsert("----\n") }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("سرتیتر #") },
+                            onClick = { onAddMenuOpen(false); onInsert("# عنوان\n") }
+                        )
+                    }
+                }
+            }
             TextButton(onClick = onToggleFocusMode) {
                 Icon(if (focusMode) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
@@ -934,9 +988,10 @@ private class SyntaxLtrTransformation(
             val line = raw.substring(lineStart, lineEnd)
             val inCode = codeRanges.any { lineStart >= it.first && lineEnd <= it.second }
             val ltr = if (inCode) true else isLtrLine(line)
-            if (ltr) sb.append('\u200E')
+            if (ltr) sb.append('\u202A')
             val transStart = sb.length
             sb.append(line)
+            if (ltr) sb.append('\u202C')
             for (k in lineStart..lineEnd) {
                 map[k] = transStart + (k - lineStart)
             }
@@ -1426,6 +1481,9 @@ private fun TableView(
 ) {
     val clipboard = LocalClipboardManager.current
     var copyMenu by remember { mutableStateOf(false) }
+    val columnCount = remember(table) {
+        maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
+    }
     Box {
         Column(
             Modifier
@@ -1437,14 +1495,24 @@ private fun TableView(
                 )
         ) {
             Row(Modifier.fillMaxWidth()) {
-                table.header.forEach { cell ->
-                    TableCell(cell, true, highlight, onJumpToEditor)
+                for (c in 0 until columnCount) {
+                    val cell = table.header.getOrNull(c)
+                    if (cell != null) {
+                        TableCell(cell, true, highlight, onJumpToEditor, Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
             }
             table.rows.forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
-                    row.cells.forEach { cell ->
-                        TableCell(cell, false, highlight, onJumpToEditor)
+                    for (c in 0 until columnCount) {
+                        val cell = row.cells.getOrNull(c)
+                        if (cell != null) {
+                            TableCell(cell, false, highlight, onJumpToEditor, Modifier.weight(1f))
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -1466,10 +1534,12 @@ private fun TableCell(
     cell: ParsedTableCell,
     header: Boolean,
     highlight: SelectionHighlight?,
-    onJumpToEditor: (Int, Int) -> Unit
+    onJumpToEditor: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isHighlighted = highlight != null && highlight.start <= cell.end && highlight.end >= cell.start
     Surface(
+        modifier = modifier,
         color = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer
         else if (header) MaterialTheme.colorScheme.surfaceVariant
         else MaterialTheme.colorScheme.surface,
@@ -1732,19 +1802,22 @@ private fun CodeBlock(
     val annotated = remember(code, spec, isLarge) {
         if (isLarge || spec == null) AnnotatedString(code) else colorizeCode(code, spec)
     }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onJump)
-    ) {
-        if (code.isNotEmpty()) {
-            Text(
-                text = annotated,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                modifier = Modifier.fillMaxWidth()
-            )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onJump)
+        ) {
+            if (code.isNotEmpty()) {
+                Text(
+                    text = annotated,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
