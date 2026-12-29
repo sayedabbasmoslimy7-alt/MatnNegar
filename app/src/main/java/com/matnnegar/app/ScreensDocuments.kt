@@ -1488,7 +1488,6 @@ private fun TableView(
         Column(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .combinedClickable(
                     onClick = { onJumpToEditor(table.start, table.end) },
                     onLongClick = { copyMenu = true }
