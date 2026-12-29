@@ -511,45 +511,18 @@ fun EditorScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("اشتراک‌گذاری سند") },
+                                text = { Text("ذخیره به عنوان") },
+                                onClick = {
+                                    menuOpen = false
+                                    val name = (title.ifBlank { "سند" }) + ".txt"
+                                    saveLauncher.launch(name)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("اشتراک‌گذاری") },
                                 onClick = {
                                     menuOpen = false
                                     shareText(context, title, body.text, "text/plain")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("خروجی TXT") },
-                                onClick = {
-                                    menuOpen = false
-                                    shareText(context, title, body.text, "text/plain")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("خروجی Markdown") },
-                                onClick = {
-                                    menuOpen = false
-                                    shareText(context, "$title.md", buildMarkdown(title, body.text), "text/markdown")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("خروجی JSON") },
-                                onClick = {
-                                    menuOpen = false
-                                    shareText(context, "$title.json", buildJson(title, body.text), "application/json")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("خروجی HTML") },
-                                onClick = {
-                                    menuOpen = false
-                                    shareText(context, "$title.html", buildHtml(title, body.text), "text/html")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("خروجی PDF") },
-                                onClick = {
-                                    menuOpen = false
-                                    exportPdf(context, title, body.text)
                                 }
                             )
                             DropdownMenuItem(
