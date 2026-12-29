@@ -106,7 +106,7 @@ fun DocumentListScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onNew,
+                onClick = {},
                 modifier = Modifier.combinedClickable(
                     onClick = onNew,
                     onLongClick = {
@@ -239,7 +239,6 @@ fun EditorScreen(
     var find by remember { mutableStateOf(FindState()) }
     var goToLineOpen by remember { mutableStateOf(false) }
     var diffOpen by remember { mutableStateOf(false) }
-    var backupOpen by remember { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(store.loadCollapsedBoxIds(docId)) }
 
     val undoStack = remember { mutableStateListOf<EditSnapshot>() }
@@ -365,7 +364,6 @@ fun EditorScreen(
     val lineCount = remember(body.text) { if (body.text.isEmpty()) 0 else body.text.count { it == '\n' } + 1 }
 
     val allLinks = parsed.links.size
-    val allHeadings = parsed.headings.size
     val allTables = parsed.tables.size
 
     Scaffold(
@@ -1159,7 +1157,6 @@ private fun PreviewTab(
     onJumpConsumed: () -> Unit,
     onJumpToEditor: (Int, Int) -> Unit
 ) {
-    val context = LocalContext.current
     val parsed = remember(source) { TextParser.parse(source) }
     val codeRanges = remember(parsed) { parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset } }
     val treeBlocks = remember(source, codeRanges) { groupTreeBlocks(scanTreeEdges(source, codeRanges), source) }
@@ -1262,13 +1259,6 @@ private fun PreviewTab(
                     LinkView(
                         link = block.link,
                         highlight = highlight,
-                        onOpen = {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(block.link.url))
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(intent)
-                            }
-                        },
                         onJump = { onJumpToEditor(block.link.start, block.link.end) }
                     )
                 }
@@ -1377,9 +1367,9 @@ private fun DirectionalLine(
 private fun LinkView(
     link: ParsedLink,
     highlight: SelectionHighlight?,
-    onOpen: () -> Unit,
     onJump: () -> Unit
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -1401,7 +1391,13 @@ private fun LinkView(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .combinedClickable(
-                    onClick = onOpen,
+                    onClick = {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        }
+                    },
                     onLongClick = {
                         scope.launch { snackbarHost.showSnackbar(link.url) }
                     }
@@ -1516,7 +1512,6 @@ private fun BoxView(
     onToggleCollapse: (String) -> Unit,
     onJumpToEditor: (Int, Int) -> Unit
 ) {
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copyMenu by remember { mutableStateOf(false) }
 
@@ -1703,13 +1698,6 @@ private fun BoxView(
                                 LinkView(
                                     link = part.link,
                                     highlight = highlight,
-                                    onOpen = {
-                                        runCatching {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(part.link.url))
-                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            context.startActivity(intent)
-                                        }
-                                    },
                                     onJump = { onJumpToEditor(part.link.start, part.link.end) }
                                 )
                             }
