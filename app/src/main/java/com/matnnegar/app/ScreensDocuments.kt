@@ -1695,12 +1695,14 @@ private fun BoxView(
                             }
 
                             is PreviewBlock.Link -> {
+                                val linkStart = part.link.start
+                                val linkEnd = part.link.end
                                 LinkView(
                                     link = part.link,
                                     highlight = highlight,
-                                    onJump = { onJumpToEditor(part.link.start, part.link.end) }
-                                )
-                            }
+                                    onJump = { onJumpToEditor(linkStart, linkEnd) }
+                                    )
+                                }
 
                             is PreviewBlock.Table -> {
                                 TableView(
