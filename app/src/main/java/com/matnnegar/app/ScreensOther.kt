@@ -124,6 +124,7 @@ fun SettingsScreen(
     var fontSize by remember { mutableStateOf(store.loadFontSize()) }
     var lineHeight by remember { mutableStateOf(store.loadLineHeight()) }
     var autoNight by remember { mutableStateOf(store.loadAutoNight()) }
+    var showLineNumbers by remember { mutableStateOf(store.loadShowLineNumbers()) }
 
     BackHandler { onBack() }
 
@@ -170,6 +171,25 @@ fun SettingsScreen(
                 Column {
                     Text("شب خودکار", fontWeight = FontWeight.SemiBold)
                     Text("ساعت ۲۲ تا ۶ → تیره، بقیه → روشن", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = showLineNumbers,
+                    onCheckedChange = {
+                        showLineNumbers = it
+                        store.saveShowLineNumbers(it)
+                    }
+                )
+                Spacer(Modifier.width(6.dp))
+                Column {
+                    Text("شماره خطوط", fontWeight = FontWeight.SemiBold)
+                    Text("نمایش شماره خطوط در ویرایشگر", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
