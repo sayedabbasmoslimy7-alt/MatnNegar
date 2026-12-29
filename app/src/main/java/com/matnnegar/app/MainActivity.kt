@@ -1,5 +1,6 @@
 package com.matnnegar.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,18 +29,62 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MatnNegarRoot() }
+        setContent {
+            MatnNegarRoot(
+                initialIntent = intent,
+                onIntentConsumed = { intent = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 }
 
 @Composable
-fun MatnNegarRoot() {
+fun MatnNegarRoot(
+    initialIntent: Intent? = null,
+    onIntentConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val store = remember { LocalStore(context) }
     var themeKey by remember { mutableStateOf(store.loadTheme()) }
     var screen by remember { mutableStateOf<Screen>(Screen.DocumentList) }
     var refresh by remember { mutableStateOf(0) }
     var highlight by remember { mutableStateOf<SelectionHighlight?>(null) }
+    var pendingImport by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(initialIntent) {
+        val intent = initialIntent ?: return@LaunchedEffect
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return@LaunchedEffect
+            val content = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            }.getOrDefault("")
+            val name = uri.lastPathSegment
+                ?.substringAfterLast('/')
+                ?.substringAfterLast(':')
+                ?: "فایل وارد شده"
+            pendingImport = name.substringBeforeLast('.') to content
+        }
+        onIntentConsumed()
+    }
+
+    LaunchedEffect(pendingImport) {
+        val imp = pendingImport ?: return@LaunchedEffect
+        val doc = TfDocument(
+            java.util.UUID.randomUUID().toString(),
+            imp.first.ifBlank { "فایل وارد شده" },
+            imp.second,
+            System.currentTimeMillis()
+        )
+        store.saveDocument(doc)
+        refresh++
+        screen = Screen.Editor(doc.id)
+        pendingImport = null
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MatnNegarTheme(themeKey) {
