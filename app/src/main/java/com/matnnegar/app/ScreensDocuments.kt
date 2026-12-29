@@ -241,6 +241,7 @@ fun EditorScreen(
     var goToLineOpen by remember { mutableStateOf(false) }
     var diffOpen by remember { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(store.loadCollapsedBoxIds(docId)) }
+    val showLineNumbers = remember { store.loadShowLineNumbers() }
 
     val undoStack = remember { mutableStateListOf<EditSnapshot>() }
     val redoStack = remember { mutableStateListOf<EditSnapshot>() }
@@ -250,7 +251,7 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    
+
     val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -654,7 +655,8 @@ fun EditorScreen(
                         codeRanges = parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset },
                         addMenuOpen = addMenuOpen,
                         onAddMenuOpen = { addMenuOpen = it },
-                        onInsert = { insertAtCursor(it) }
+                        onInsert = { insertAtCursor(it) },
+                        showLineNumbers = showLineNumbers
                     )
                     1 -> PreviewTab(
                         source = body.text,
@@ -848,7 +850,8 @@ private fun EditorTab(
     codeRanges: List<Pair<Int, Int>>,
     addMenuOpen: Boolean,
     onAddMenuOpen: (Boolean) -> Unit,
-    onInsert: (String) -> Unit
+    onInsert: (String) -> Unit,
+    showLineNumbers: Boolean
 ) {
     Column(
         Modifier
@@ -937,7 +940,7 @@ private fun EditorTab(
             onValueChange = onBody,
             label = { if (!focusMode) Text("متن") else null },
             modifier = Modifier.fillMaxSize(),
-            visualTransformation = SyntaxLtrTransformation(codeRanges),
+            visualTransformation = SyntaxLtrTransformation(codeRanges, showLineNumbers),
             textStyle = LocalTextStyle.current.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = fontSize.sp,
@@ -963,13 +966,15 @@ private fun isLtrLine(line: String): Boolean {
 }
 
 private class SyntaxLtrTransformation(
-    private val codeRanges: List<Pair<Int, Int>>
+    private val codeRanges: List<Pair<Int, Int>>,
+    private val showLineNumbers: Boolean = false
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val sb = StringBuilder()
         val map = IntArray(raw.length + 1)
         var lineStart = 0
+        var lineNo = 1
         while (true) {
             val nl = raw.indexOf('\n', lineStart)
             val lineEnd = if (nl == -1) raw.length else nl
@@ -977,6 +982,10 @@ private class SyntaxLtrTransformation(
             val inCode = codeRanges.any { lineStart >= it.first && lineEnd <= it.second }
             val ltr = if (inCode) true else isLtrLine(line)
             if (ltr) sb.append('\u202A')
+            if (showLineNumbers) {
+                sb.append(lineNo.toString().padStart(3, ' '))
+                sb.append(" │ ")
+            }
             val transStart = sb.length
             sb.append(line)
             if (ltr) sb.append('\u202C')
@@ -986,6 +995,7 @@ private class SyntaxLtrTransformation(
             if (nl == -1) break
             sb.append('\n')
             lineStart = nl + 1
+            lineNo++
         }
         val transformed = AnnotatedString(sb.toString())
         val mapping = object : OffsetMapping {
@@ -1944,6 +1954,16 @@ private fun HistoryTab(
         }
     }
 }
+
+private fun shareText(context: Context, subject: String, text: String, mime: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+}
+
 private fun simpleDiff(old: String, new: String): List<String> {
     val a = old.split("\n")
     val b = new.split("\n")
@@ -1963,13 +1983,4 @@ private fun simpleDiff(old: String, new: String): List<String> {
         }
     }
     return result
-}
-
-private fun shareText(context: Context, subject: String, text: String, mime: String) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_SUBJECT, subject)
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
 }
