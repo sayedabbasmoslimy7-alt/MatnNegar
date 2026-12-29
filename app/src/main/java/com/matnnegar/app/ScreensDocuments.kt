@@ -250,6 +250,21 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    
+    val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(body.text.toByteArray(Charsets.UTF_8))
+                }
+                scope.launch { snackbarHost.showSnackbar("ذخیره شد") }
+            }.onFailure {
+                scope.launch { snackbarHost.showSnackbar("ذخیره ناموفق") }
+            }
+        }
+    }
 
     val fontSize = remember { store.loadFontSize() }
     val lineHeight = remember { store.loadLineHeight() }
