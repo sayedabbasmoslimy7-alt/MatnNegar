@@ -119,7 +119,7 @@ fun DocumentListScreen(
                             now.get(java.util.Calendar.MINUTE)
                         )
                         val doc = TfDocument(
-                            LocalStore.id(),
+                            java.util.UUID.randomUUID().toString(),
                             title, "", System.currentTimeMillis()
                         )
                         store.saveDocument(doc)
@@ -1159,6 +1159,7 @@ private fun PreviewTab(
     onJumpConsumed: () -> Unit,
     onJumpToEditor: (Int, Int) -> Unit
 ) {
+    val context = LocalContext.current
     val parsed = remember(source) { TextParser.parse(source) }
     val codeRanges = remember(parsed) { parsed.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset } }
     val treeBlocks = remember(source, codeRanges) { groupTreeBlocks(scanTreeEdges(source, codeRanges), source) }
@@ -1263,10 +1264,9 @@ private fun PreviewTab(
                         highlight = highlight,
                         onOpen = {
                             runCatching {
-                                val ctx = context
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(block.link.url))
                                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                ctx.startActivity(intent)
+                                context.startActivity(intent)
                             }
                         },
                         onJump = { onJumpToEditor(block.link.start, block.link.end) }
@@ -1380,7 +1380,6 @@ private fun LinkView(
     onOpen: () -> Unit,
     onJump: () -> Unit
 ) {
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -1517,6 +1516,7 @@ private fun BoxView(
     onToggleCollapse: (String) -> Unit,
     onJumpToEditor: (Int, Int) -> Unit
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copyMenu by remember { mutableStateOf(false) }
 
@@ -1703,7 +1703,13 @@ private fun BoxView(
                                 LinkView(
                                     link = part.link,
                                     highlight = highlight,
-                                    onOpen = {},
+                                    onOpen = {
+                                        runCatching {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(part.link.url))
+                                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            context.startActivity(intent)
+                                        }
+                                    },
                                     onJump = { onJumpToEditor(part.link.start, part.link.end) }
                                 )
                             }
