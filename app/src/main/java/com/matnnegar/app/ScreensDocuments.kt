@@ -1964,3 +1964,12 @@ private fun simpleDiff(old: String, new: String): List<String> {
     }
     return result
 }
+
+private fun shareText(context: Context, subject: String, text: String, mime: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+}
