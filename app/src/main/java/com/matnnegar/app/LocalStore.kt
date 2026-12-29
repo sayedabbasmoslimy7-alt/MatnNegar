@@ -145,6 +145,9 @@ class LocalStore(context: Context) {
     fun loadAutoNight(): Boolean = settingsPrefs.getBoolean("auto_night", false)
     fun saveAutoNight(v: Boolean) { settingsPrefs.edit().putBoolean("auto_night", v).apply() }
 
+    fun loadShowLineNumbers(): Boolean = settingsPrefs.getBoolean("show_line_numbers", false)
+    fun saveShowLineNumbers(v: Boolean) { settingsPrefs.edit().putBoolean("show_line_numbers", v).apply() }
+
     fun loadCollapsedBoxIds(docId: String): Set<String> {
         val raw = settingsPrefs.getString("collapsed_$docId", "[]") ?: "[]"
         return runCatching {
