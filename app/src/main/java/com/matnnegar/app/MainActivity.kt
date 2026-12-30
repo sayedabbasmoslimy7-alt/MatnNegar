@@ -809,6 +809,61 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         )
     }
 
+    if (showGoToLine) {
+        AlertDialog(
+            onDismissRequest = { showGoToLine = false },
+            title = { Text("پرش به خط") },
+            text = {
+                TextField(
+                    value = lineNumberInput,
+                    onValueChange = { lineNumberInput = it.filter(Char::isDigit) },
+                    singleLine = true,
+                    label = { Text("شماره خط") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val requested = lineNumberInput.toIntOrNull()
+                    val lineCount = if (draft.text.isEmpty()) 1 else draft.text.count { it == '\\n' } + 1
+                    if (requested == null || requested !in 1..lineCount) {
+                        startupWarning = "شماره خط معتبر نیست."
+                    } else {
+                        var offset = 0
+                        var currentLine = 1
+                        while (currentLine < requested && offset < draft.text.length) {
+                            if (draft.text[offset] == '\\n') currentLine++
+                            offset++
+                        }
+                        draft = draft.copy(selection = TextRange(offset))
+                        selectedPage = 0
+                    }
+                    showGoToLine = false
+                }) { Text("برو") }
+            },
+            dismissButton = { TextButton(onClick = { showGoToLine = false }) { Text("لغو") } }
+        )
+    }
+
+    if (showDiff) {
+        AlertDialog(
+            onDismissRequest = { showDiff = false },
+            title = { Text("مقایسه با نسخه قبل") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(diffLines) { line ->
+                        val color = when {
+                            line.startsWith("+") -> Color(0xFF2E7D32)
+                            line.startsWith("-") -> Color(0xFFC62828)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(line, color = color, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDiff = false }) { Text("بستن") } }
+        )
+    }
+
     if (showFindReplace) {
         FindReplaceDialog(
             source = draft.text,
