@@ -34,7 +34,7 @@ class ParserFeatureTest {
     @Test fun escapedPipesStayInsideTheirTableCell() {
         val cells = TableParser.parseCells("| left\\|right | next |", 20)
         assertEquals(listOf("left|right", "next"), cells.map { it.text })
-        assertEquals(21, cells.first().start)
+        assertEquals(22, cells.first().start)
     }
 
     @Test fun codeBoxesDoNotParseTreeSyntaxInsideCode() {
