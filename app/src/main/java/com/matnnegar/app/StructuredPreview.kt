@@ -1,6 +1,8 @@
 package com.matnnegar.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +46,8 @@ private data class PreviewEvent(
 fun StructuredPreview(
     source: String,
     collapsedIds: Set<String> = emptySet(),
-    onToggleCollapse: (String) -> Unit = {}
+    onToggleCollapse: (String) -> Unit = {},
+    onJumpToSource: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val parsed = TextParser.parse(source)
     val events = mutableListOf<PreviewEvent>()
@@ -88,17 +91,23 @@ fun StructuredPreview(
             Text("پیش‌نمایش سند خالی است", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         events.sortedBy { it.start }.forEach { event ->
-            when (event.kind) {
-                "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse) }
-                "message" -> event.message?.let { MessagePreview(it) }
-                "table" -> event.table?.let { TablePreview(it) }
-                "heading" -> event.heading?.let {
-                    Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level))
+            Box(
+                Modifier.fillMaxWidth().clickable {
+                    onJumpToSource(event.start, event.end)
                 }
-                "divider" -> HorizontalDivider()
-                "link" -> event.link?.let { LinkPreview(it) }
-                "tree" -> TreePreview(event.treeNodes.orEmpty())
-                else -> Text(event.text, fontSize = 16.sp)
+            ) {
+                when (event.kind) {
+                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse) }
+                    "message" -> event.message?.let { MessagePreview(it) }
+                    "table" -> event.table?.let { TablePreview(it) }
+                    "heading" -> event.heading?.let {
+                        Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level))
+                    }
+                    "divider" -> HorizontalDivider()
+                    "link" -> event.link?.let { LinkPreview(it) }
+                    "tree" -> TreePreview(event.treeNodes.orEmpty())
+                    else -> Text(event.text, fontSize = 16.sp)
+                }
             }
         }
     }
