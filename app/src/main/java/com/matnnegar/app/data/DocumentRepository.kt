@@ -15,13 +15,8 @@ class DocumentRepository(private val dao: DocumentDao) {
     }
 
     suspend fun save(document: DocumentEntity) {
-        val now = System.currentTimeMillis()
-        val saved = document.copy(updatedAt = now)
-        val latest = dao.latestRevision(document.id)
-        val revision = if (latest == null || latest.title != saved.title || latest.body != saved.body) {
-            DocumentRevisionEntity(UUID.randomUUID().toString(), saved.id, saved.title, saved.body, now)
-        } else null
-        dao.saveWithRevision(saved, revision)
+        val saved = document.copy(updatedAt = System.currentTimeMillis())
+        dao.saveWithRevision(saved)
     }
 
     suspend fun find(id: String): DocumentEntity? = dao.findById(id)
