@@ -84,7 +84,7 @@ fun StructuredPreview(
         if (match != null && events.none { offset < it.end && end > it.start }) {
             if (treeBlockStart < 0) treeBlockStart = offset
             treeBlockEnd = end
-            treeBlockEdges += match.groupValues[1].trim() to match.groupValues[2].trim()
+            treeBlockEdges.add(match.groupValues[1].trim() to match.groupValues[2].trim())
         } else {
             flushTreeBlock()
         }
