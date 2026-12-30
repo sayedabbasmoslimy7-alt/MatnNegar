@@ -17,6 +17,6 @@ class SelectionEngineTest {
 
     @Test
     fun selectsWholeLineWithoutNewline() {
-        assertEquals(TextRange(5, 9), SelectionEngine.selectLine("one\ntwo\nthree", 6))
+        assertEquals(TextRange(4, 7), SelectionEngine.selectLine("one\ntwo\nthree", 6))
     }
 }
