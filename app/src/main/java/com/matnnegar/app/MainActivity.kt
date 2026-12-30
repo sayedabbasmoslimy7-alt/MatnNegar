@@ -395,6 +395,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
         }
         draft = value
+        if (value.text != document?.body) scope.launch { persistSnapshot() }
     }
 
     fun recordTitle(value: String) {
@@ -407,6 +408,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             saved = false
             fileDirty = true
             document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
+            scope.launch { persistSnapshot() }
         }
     }
 
@@ -458,7 +460,12 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     LaunchedEffect(document?.id) {
         previewFilter = ""
         val documentId = document?.id ?: return@LaunchedEffect
-        val raw = repository.settings().firstOrNull { it.key == "settings.collapsed_$documentId" }?.value ?: "[]"
+        val settings = repository.settings().associate { it.key to it.value }
+        sourceUri = settings["document.source_uri.$documentId"]
+            ?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        fileDirty = settings["document.file_dirty.$documentId"]?.toBooleanStrictOrNull()
+            ?: (sourceUri == null)
+        val raw = settings["settings.collapsed_$documentId"] ?: "[]"
         collapsedBoxIds = runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).map { array.getString(it) }.toSet()
