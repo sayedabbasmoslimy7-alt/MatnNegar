@@ -389,10 +389,11 @@ fun EditorScreen(
 
     val allLinks = parsed.links.size
     val allTables = parsed.tables.size
+    val imeVisible = WindowInsets.isImeVisible
 
     Scaffold(
         topBar = {
-            if (!focusMode) {
+            if (!focusMode && !imeVisible) {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -577,7 +578,7 @@ fun EditorScreen(
         snackbarHost = { SnackbarHost(snackbarHost) }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (!focusMode) {
+            if (!focusMode && !imeVisible) {
                 TabRow(selectedTabIndex = tab.coerceIn(0, 1)) {
                     Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("ویرایشگر") })
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("پیش‌نمایش") })
@@ -662,7 +663,8 @@ fun EditorScreen(
                         addMenuOpen = addMenuOpen,
                         onAddMenuOpen = { addMenuOpen = it },
                         onInsert = { insertAtCursor(it) },
-                        showLineNumbers = showLineNumbers
+                        showLineNumbers = showLineNumbers,
+                        imeVisible = imeVisible
                     )
                     1 -> PreviewTab(
                         source = body.text,
@@ -683,7 +685,7 @@ fun EditorScreen(
                 }
             }
 
-            if (!focusMode) {
+            if (!focusMode && !imeVisible) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -845,15 +847,15 @@ private fun EditorTab(
     addMenuOpen: Boolean,
     onAddMenuOpen: (Boolean) -> Unit,
     onInsert: (String) -> Unit,
-    showLineNumbers: Boolean
+    showLineNumbers: Boolean,
+    imeVisible: Boolean
 ) {
     Column(
         Modifier
             .fillMaxSize()
-            .imePadding()
-            .padding(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        if (!focusMode) {
+        if (!focusMode && !imeVisible) {
             OutlinedTextField(
                 value = title,
                 onValueChange = onTitle,
@@ -864,18 +866,20 @@ private fun EditorTab(
             Spacer(Modifier.height(6.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onUndo, enabled = canUndo) {
-                Icon(Icons.Default.Undo, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("واگرد", fontSize = 12.sp)
-            }
-            TextButton(onClick = onRedo, enabled = canRedo) {
-                Icon(Icons.Default.Redo, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("ازنو", fontSize = 12.sp)
+            if (!imeVisible) {
+                TextButton(onClick = onUndo, enabled = canUndo) {
+                    Icon(Icons.Default.Undo, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("واگرد", fontSize = 12.sp)
+                }
+                TextButton(onClick = onRedo, enabled = canRedo) {
+                    Icon(Icons.Default.Redo, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("ازنو", fontSize = 12.sp)
+                }
             }
             Spacer(Modifier.weight(1f))
-            if (focusMode) {
+            {
                 Box {
                     IconButton(onClick = { onAddMenuOpen(true) }) {
                         Icon(Icons.Default.Add, "درج")
@@ -934,7 +938,11 @@ private fun EditorTab(
             onValueChange = onBody,
             label = { if (!focusMode) Text("متن") else null },
             modifier = Modifier.fillMaxSize(),
-            visualTransformation = SyntaxLtrTransformation(codeRanges, showLineNumbers),
+            visualTransformation = SyntaxLtrTransformation(
+                codeRanges = codeRanges,
+                showLineNumbers = showLineNumbers,
+                trailingBlankLines = if (imeVisible) 9 else 0
+            ),
             textStyle = LocalTextStyle.current.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = fontSize.sp,
@@ -944,29 +952,32 @@ private fun EditorTab(
     }
 }
 
-private fun isLtrLine(line: String): Boolean {
-    val t = line.trimStart()
-    if (t.isEmpty()) return false
-    val c = t[0]
-    return c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' ||
-        t.startsWith("\"\"\"") ||
-        t.startsWith("[USER]") || t.startsWith("[/USER]") ||
-        t.startsWith("[PROGRAM]") || t.startsWith("[/PROGRAM]") ||
-        t.startsWith("[کاربر]") || t.startsWith("[/کاربر]") ||
-        t.startsWith("[برنامه]") || t.startsWith("[/برنامه]") ||
-        t.startsWith("[") || t.startsWith("]") ||
-        t.startsWith("{") || t.startsWith("<") ||
-        t.startsWith("#")
+private fun isRtlLine(line: String): Boolean {
+    for (c in line) {
+        if (c.isWhitespace()) continue
+        when (Character.getDirectionality(c)) {
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE -> return true
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT,
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING,
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE -> return false
+        }
+    }
+    return false
 }
 
 private class SyntaxLtrTransformation(
     private val codeRanges: List<Pair<Int, Int>>,
-    private val showLineNumbers: Boolean = false
+    private val showLineNumbers: Boolean = false,
+    private val trailingBlankLines: Int = 0
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val sb = StringBuilder()
         val map = IntArray(raw.length + 1)
+        val digits = (raw.count { it == '\n' } + 1).toString().length
         var lineStart = 0
         var lineNo = 1
         while (true) {
@@ -974,29 +985,33 @@ private class SyntaxLtrTransformation(
             val lineEnd = if (nl == -1) raw.length else nl
             val line = raw.substring(lineStart, lineEnd)
             val inCode = codeRanges.any { lineStart >= it.first && lineEnd <= it.second }
-            val ltr = if (inCode) true else isLtrLine(line)
-            if (ltr) sb.append('\u202A')
-            if (showLineNumbers) {
-                sb.append(lineNo.toString().padStart(3, ' '))
-                sb.append(" │ ")
+            val rtl = if (inCode) false else isRtlLine(line)
+            val number = lineNo.toString().padStart(digits, ' ')
+            val transStart: Int
+            if (rtl) {
+                sb.append('\u202B')
+                if (showLineNumbers) sb.append(number).append(" │ ")
+                transStart = sb.length
+                sb.append(line)
+                sb.append('\u202C')
+            } else {
+                sb.append('\u202A')
+                transStart = sb.length
+                sb.append(line)
+                sb.append('\u202C')
+                if (showLineNumbers) sb.append('\u200F').append(" │ ").append(number)
             }
-            val transStart = sb.length
-            sb.append(line)
-            if (ltr) sb.append('\u202C')
-            for (k in lineStart..lineEnd) {
-                map[k] = transStart + (k - lineStart)
-            }
+            for (k in lineStart..lineEnd) map[k] = transStart + (k - lineStart)
             if (nl == -1) break
             sb.append('\n')
             lineStart = nl + 1
             lineNo++
         }
+        repeat(trailingBlankLines.coerceIn(0, 20)) { sb.append('\n') }
         val transformed = AnnotatedString(sb.toString())
         val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int {
-                val o = offset.coerceIn(0, raw.length)
-                return map[o]
-            }
+            override fun originalToTransformed(offset: Int): Int =
+                map[offset.coerceIn(0, raw.length)]
 
             override fun transformedToOriginal(offset: Int): Int {
                 val t = offset.coerceIn(0, sb.length)
@@ -1476,81 +1491,74 @@ private fun TableView(
     val columnCount = remember(table) {
         maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
     }
-    Box {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { onJumpToEditor(table.start, table.end) },
-                    onLongClick = { copyMenu = true }
-                )
-        ) {
-            Row(Modifier.fillMaxWidth()) {
-                for (c in 0 until columnCount) {
-                    val cell = table.header.getOrNull(c)
-                    if (cell != null) {
-                        TableCell(cell, true, highlight, onJumpToEditor, Modifier.weight(1f))
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columnWeights = remember(table, columnCount) {
+            (0 until columnCount).map { index ->
+                table.columnWeights.getOrNull(index)?.toFloat()
+                    ?: maxOf(
+                        10,
+                        table.header.getOrNull(index)?.text?.length ?: 0,
+                        table.rows.maxOfOrNull { it.cells.getOrNull(index)?.text?.length ?: 0 } ?: 0
+                    ).coerceAtMost(36).toFloat()
             }
-            table.rows.forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    for (c in 0 until columnCount) {
-                        val cell = row.cells.getOrNull(c)
-                        if (cell != null) {
-                            TableCell(cell, false, highlight, onJumpToEditor, Modifier.weight(1f))
-                        } else {
-                            Spacer(Modifier.weight(1f))
+        }
+        val totalWeight = columnWeights.sum().coerceAtLeast(1f)
+        val tableWidth = maxOf(maxWidth, 116.dp * columnCount)
+        val widths = columnWeights.map { tableWidth * (it / totalWeight) }
+        Box {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .combinedClickable(
+                        onClick = { onJumpToEditor(table.start, table.end) },
+                        onLongClick = { copyMenu = true }
+                    )
+            ) {
+                Column(Modifier.width(tableWidth)) {
+                    Row(Modifier.fillMaxWidth()) {
+                        for (c in 0 until columnCount) {
+                            val cell = table.header.getOrNull(c)
+                            if (cell != null) {
+                                TableCell(cell, true, highlight, onJumpToEditor, Modifier.width(widths[c]))
+                            } else {
+                                Spacer(Modifier.width(widths[c]).height(36.dp))
+                            }
+                        }
+                    }
+                    table.rows.forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            for (c in 0 until columnCount) {
+                                val cell = row.cells.getOrNull(c)
+                                if (cell != null) {
+                                    TableCell(cell, false, highlight, onJumpToEditor, Modifier.width(widths[c]))
+                                } else {
+                                    Spacer(Modifier.width(widths[c]).height(36.dp))
+                                }
+                            }
                         }
                     }
                 }
             }
+            DropdownMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("کپی جدول") },
+                    onClick = {
+                        copyMenu = false
+                        clipboard.setText(AnnotatedString(tableToText(table)))
+                    }
+                )
+            }
         }
-        DropdownMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
-            DropdownMenuItem(
-                text = { Text("کپی جدول") },
-                onClick = {
-                    copyMenu = false
-                    clipboard.setText(AnnotatedString(tableToText(table)))
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun TableCell(
-    cell: ParsedTableCell,
-    header: Boolean,
-    highlight: SelectionHighlight?,
-    onJumpToEditor: (Int, Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isHighlighted = highlight != null && highlight.start <= cell.end && highlight.end >= cell.start
-    Surface(
-        modifier = modifier,
-        color = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer
-        else if (header) MaterialTheme.colorScheme.surfaceVariant
-        else MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
-    ) {
-        Text(
-            cell.text.ifBlank { " " },
-            Modifier
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .clickable { onJumpToEditor(cell.start, cell.end) },
-            fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-            fontSize = 13.sp,
-            maxLines = 3
-        )
     }
 }
 
 private fun tableToText(table: ParsedTable): String {
     val sb = StringBuilder()
-    sb.append("| ").append(table.header.joinToString(" | ") { it.text }).append(" |\n")
+    sb.append("| ").append(table.header.mapIndexed { index, cell ->
+        val weight = table.columnWeights.getOrNull(index)
+        (if (weight != null) "<$weight> " else "") + cell.text
+    }.joinToString(" | ")).append(" |\n")
     sb.append("----\n")
     table.rows.forEach { row ->
         sb.append("| ").append(row.cells.joinToString(" | ") { it.text }).append(" |\n")
