@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.darkColorScheme
@@ -102,7 +103,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showFindReplace by remember { mutableStateOf(false) }
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
-    var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var searchResults by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
+    var searchUseRegex by remember { mutableStateOf(false) }
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
     var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
@@ -454,6 +456,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                             insertMenuExpanded = false
                                             searchQuery = ""
                                             searchResults = emptyList()
+                                            searchUseRegex = false
                                             showSearch = true
                                         }
                                     )
@@ -517,12 +520,19 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         }
     }
 
-    LaunchedEffect(searchQuery, showSearch) {
+    LaunchedEffect(searchQuery, showSearch, searchUseRegex) {
         if (!showSearch || searchQuery.isBlank()) {
             searchResults = emptyList()
         } else {
             delay(250)
-            searchResults = repository.searchDocuments(searchQuery)
+            val documents = repository.allDocuments().toMutableList()
+            val current = document
+            if (current != null) {
+                val updatedCurrent = current.copy(title = title, body = draft.text)
+                val index = documents.indexOfFirst { it.id == current.id }
+                if (index >= 0) documents[index] = updatedCurrent else documents.add(updatedCurrent)
+            }
+            searchResults = DocumentSearchEngine.search(documents, searchQuery, searchUseRegex)
         }
     }
 
@@ -618,17 +628,16 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         singleLine = true,
                         label = { Text("عبارت جست‌وجو") }
                     )
-                    Text("${searchResults.size} نتیجه", style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = searchUseRegex, onCheckedChange = { searchUseRegex = it })
+                        Text("جست‌وجوی Regex", style = MaterialTheme.typography.bodySmall)
+                        Text("${searchResults.size} نتیجه", style = MaterialTheme.typography.labelSmall)
+                    }
                     LazyColumn {
-                        items(searchResults, key = { it.id }) { item ->
+                        items(searchResults, key = { it.documentId }) { hit ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                                Text(item.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
-                                Text(
-                                    item.body.substring(
-                                        (item.body.indexOf(searchQuery, ignoreCase = true) - 35).coerceAtLeast(0)
-                                    ).take(100).replace("\n", " "),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Text(hit.documentTitle.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
+                                Text(hit.snippet, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
@@ -636,16 +645,19 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                             startupWarning = "سند فعلی ذخیره نشد؛ جابه‌جایی انجام نشد."
                                             return@launch
                                         }
-                                        val selected = repository.find(item.id) ?: return@launch
+                                        val selected = repository.find(hit.documentId) ?: return@launch
                                         document = selected
                                         title = selected.title
-                                        draft = TextFieldValue(selected.body, TextRange(selected.body.length))
+                                        val start = hit.offset.coerceIn(0, selected.body.length)
+                                        val end = hit.matchEnd.coerceIn(start, selected.body.length)
+                                        draft = TextFieldValue(selected.body, TextRange(start, end))
+                                        selectedPage = 0
                                         undo.clear()
                                         redo.clear()
                                         saved = true
                                         showSearch = false
                                     }
-                                }) { Text("بازکردن سند") }
+                                }) { Text("بازکردن در محل نتیجه") }
                             }
                         }
                     }
