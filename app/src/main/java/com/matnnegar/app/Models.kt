@@ -77,7 +77,8 @@ data class ParsedTable(
     val header: List<ParsedTableCell>,
     val rows: List<ParsedTableRow>,
     val start: Int,
-    val end: Int
+    val end: Int,
+    val columnWeights: List<Int?> = emptyList()
 )
 
 data class ParseResult(

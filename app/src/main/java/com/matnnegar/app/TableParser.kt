@@ -2,7 +2,7 @@ package com.matnnegar.app
 
 object TableParser {
 
-    private const val DIVIDER = "----"
+    private val DIVIDER = Regex("-{3,}")
 
     fun isTableRow(line: String): Boolean {
         val t = line.trim()
@@ -11,7 +11,7 @@ object TableParser {
         return t.count { it == '|' } >= 2
     }
 
-    fun isDivider(line: String): Boolean = line.trim() == DIVIDER
+    fun isDivider(line: String): Boolean = DIVIDER.matches(line.trim())
 
     fun parseCells(line: String, lineStart: Int): List<ParsedTableCell> {
         val t = line.trim()
@@ -60,16 +60,33 @@ object TableParser {
             val bodyStart = j + 1
             var k = bodyStart
             val bodyRows = mutableListOf<ParsedTableRow>()
-            while (k < lines.size && isTableRow(lines[k])) {
-                val cells = parseCells(lines[k], lineStarts[k])
-                bodyRows.add(ParsedTableRow(cells, lineStarts[k], lineStarts[k] + lines[k].length))
-                k++
+            while (k < lines.size) {
+                if (isTableRow(lines[k])) {
+                    val cells = parseCells(lines[k], lineStarts[k])
+                    bodyRows.add(ParsedTableRow(cells, lineStarts[k], lineStarts[k] + lines[k].length))
+                    k++
+                } else if (lines[k].isBlank() && (k + 1) < lines.size && isTableRow(lines[k + 1])) {
+                    k++
+                } else {
+                    break
+                }
             }
             if (bodyRows.isEmpty()) { i++; continue }
-            val headerCells = parseCells(lines[headerLineIdx], lineStarts[headerLineIdx])
+            val rawHeaderCells = parseCells(lines[headerLineIdx], lineStarts[headerLineIdx])
+            val weightPattern = Regex("^\\s*<([1-9][0-9]{0,3})>\\s*")
+            val columnWeights = rawHeaderCells.map { cell ->
+                weightPattern.find(cell.text)?.groupValues?.get(1)?.toIntOrNull()
+            }
+            val headerCells = rawHeaderCells.map { cell ->
+                val match = weightPattern.find(cell.text)
+                if (match == null) cell else cell.copy(
+                    text = cell.text.removeRange(match.range).trim(),
+                    start = (cell.start + match.value.length).coerceAtMost(cell.end)
+                )
+            }
             val tableStart = lineStarts[headerLineIdx]
             val tableEnd = lineStarts[k - 1] + lines[k - 1].length
-            result.add(ParsedTable(headerCells, bodyRows, tableStart, tableEnd))
+            result.add(ParsedTable(headerCells, bodyRows, tableStart, tableEnd, columnWeights))
             i = k
         }
         return result
