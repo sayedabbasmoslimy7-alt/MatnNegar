@@ -74,11 +74,19 @@ private fun MatnNegarApp() {
     val undo = remember { mutableStateListOf<String>() }
     val redo = remember { mutableStateListOf<String>() }
     var saved by remember { mutableStateOf(true) }
+    var startupWarning by remember { mutableStateOf<String?>(null) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
 
     LaunchedEffect(Unit) {
-        legacyMigrator.migrateDocumentsIfNeeded()
+        try {
+            legacyMigrator.migrateDocumentsIfNeeded()
+            legacyMigrator.migrateSettingsIfNeeded()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            startupWarning = "بخشی از اطلاعات قدیمی منتقل نشد؛ نسخه قدیمی اطلاعات محفوظ است و مهاجرت در اجرای بعدی دوباره تلاش می‌شود."
+        }
         val loaded = repository.loadOrCreate()
         document = loaded
         title = loaded.title
@@ -136,6 +144,9 @@ private fun MatnNegarApp() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
+                    }
+                    startupWarning?.let { warning ->
+                        Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
                     TabRow(selectedTabIndex = selectedPage) {
