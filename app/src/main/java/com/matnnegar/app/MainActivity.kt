@@ -102,6 +102,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showSearch by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
     var showUserMessages by remember { mutableStateOf(false) }
+    var focusMode by remember { mutableStateOf(false) }
+    var showGoToLine by remember { mutableStateOf(false) }
+    var lineNumberInput by remember { mutableStateOf("") }
+    var showDiff by remember { mutableStateOf(false) }
+    var diffLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var pendingDeleteDocument by remember { mutableStateOf<DocumentEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -319,19 +324,29 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
+                    if (!focusMode) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("حالت تمرکز", fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { focusMode = false }) { Text("خروج") }
+                        }
                     }
                     startupWarning?.let { warning ->
                         Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
-                    TabRow(selectedTabIndex = selectedPage) {
-                        Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
-                        Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
+                    if (!focusMode) {
+                        TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
+                        TabRow(selectedTabIndex = selectedPage) {
+                            Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
+                            Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
+                        }
                     }
                     if (selectedPage == 0) {
+                        if (!focusMode) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 if (undo.isNotEmpty()) {
@@ -528,6 +543,38 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(if (focusMode) "خروج از حالت تمرکز" else "حالت تمرکز") },
+                                        onClick = {
+                                            focusMode = !focusMode
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("پرش به خط") },
+                                        onClick = {
+                                            lineNumberInput = ""
+                                            showGoToLine = true
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("مقایسه با نسخه قبل") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                val current = document ?: return@launch
+                                                val previous = repository.revisions(current.id)
+                                                    .firstOrNull { it.body != draft.text || it.title != title }
+                                                diffLines = if (previous == null) {
+                                                    listOf("نسخه قبلی موجود نیست.")
+                                                } else {
+                                                    DiffEngine.diff(previous.body, draft.text)
+                                                }
+                                                showDiff = true
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("جست‌وجوی اسناد") },
                                         onClick = {
                                             insertMenuExpanded = false
@@ -578,6 +625,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                     )
                                 }
                             }
+                        }
+                        } else {
+                            TextButton(onClick = { focusMode = false }) { Text("خروج از حالت تمرکز") }
                         }
                         TextField(
                             value = draft,
