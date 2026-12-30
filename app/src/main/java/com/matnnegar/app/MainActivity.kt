@@ -43,6 +43,7 @@ import com.matnnegar.app.data.DocumentRepository
 import com.matnnegar.app.data.MatnDatabase
 import com.matnnegar.app.parser.DocumentBlock
 import com.matnnegar.app.parser.DocumentParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -73,18 +74,23 @@ private fun MatnNegarApp() {
         draft = loaded.body
     }
 
-    fun saveNow() {
+    suspend fun persistSnapshot() {
         val current = document ?: return
         val snapshot = current.copy(title = title, body = draft)
-        scope.launch {
-            runCatching { repository.save(snapshot) }.onSuccess {
+        try {
+            repository.save(snapshot)
+            document = snapshot.copy(updatedAt = System.currentTimeMillis())
+            if (draft == snapshot.body && title == snapshot.title) {
                 saved = true
                 undo.clear()
                 redo.clear()
-                document = snapshot.copy(updatedAt = System.currentTimeMillis())
-            }.onFailure {
+            } else {
                 saved = false
             }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            saved = false
         }
     }
 
@@ -92,7 +98,7 @@ private fun MatnNegarApp() {
         if (document == null) return@LaunchedEffect
         saved = false
         delay(1200)
-        saveNow()
+        persistSnapshot()
     }
 
     MaterialTheme {
@@ -103,7 +109,7 @@ private fun MatnNegarApp() {
                         Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
                     }
-                    TextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
+                    TextField(value = title, onValueChange = { title = it; saved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
                     TabRow(selectedTabIndex = selectedPage) {
                         Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
                         Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
@@ -116,7 +122,7 @@ private fun MatnNegarApp() {
                             OutlinedButton(onClick = {
                                 if (redo.isNotEmpty()) { undo.add(draft); draft = redo.removeAt(redo.lastIndex) }
                             }, enabled = redo.isNotEmpty()) { Text("بازانجام") }
-                            Button(onClick = ::saveNow) { Text("ذخیره") }
+                            Button(onClick = { scope.launch { persistSnapshot() } }) { Text("ذخیره") }
                         }
                         TextField(
                             value = draft,
@@ -125,7 +131,7 @@ private fun MatnNegarApp() {
                                     undo.add(draft)
                                     if (undo.size > 100) undo.removeAt(0)
                                     redo.clear()
-                                    draft = value
+                                    draft = value\n                                    saved = false
                                 }
                             },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
