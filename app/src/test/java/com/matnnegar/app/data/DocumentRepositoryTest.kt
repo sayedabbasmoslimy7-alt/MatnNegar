@@ -47,13 +47,13 @@ class DocumentRepositoryTest {
     }
     @Test
     fun workingCopyIsRecoveredAfterDatabaseReopen() = runBlocking {
-        val context = RuntimeEnvironment.getApplication<android.app.Application>()
+        val context: Context = RuntimeEnvironment.getApplication()
         val databaseName = "working-copy-recovery-test.db"
         context.deleteDatabase(databaseName)
         val firstDatabase = Room.databaseBuilder(context, MatnDatabase::class.java, databaseName)
             .allowMainThreadQueries()
             .build()
-        val documentId: String
+        var documentId: String? = null
         try {
             val firstRepository = DocumentRepository(firstDatabase.documents())
             val created = firstRepository.createDocument("بازیابی پس از راه‌اندازی")
@@ -68,7 +68,7 @@ class DocumentRepositoryTest {
             .build()
         try {
             val reopenedRepository = DocumentRepository(reopenedDatabase.documents())
-            assertEquals("حرف پس از ریستارت", reopenedRepository.find(documentId)?.body)
+            assertEquals("حرف پس از ریستارت", reopenedRepository.find(requireNotNull(documentId))?.body)
         } finally {
             reopenedDatabase.close()
             context.deleteDatabase(databaseName)
