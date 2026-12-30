@@ -983,8 +983,8 @@ private fun EditorTab(
                                 3 -> {
                                     val text = latestBody.text
                                     val anchor = latestBody.selection.start.coerceIn(0, text.length)
-                                    val lineStart = text.lastIndexOf('\\n', anchor - 1) + 1
-                                    val nextBreak = text.indexOf('\\n', anchor)
+                                    val lineStart = text.lastIndexOf('\n', anchor - 1) + 1
+                                    val nextBreak = text.indexOf('\n', anchor)
                                     val lineEnd = if (nextBreak >= 0) nextBreak else text.length
                                     up.consume()
                                     latestOnBody(latestBody.copy(selection = TextRange(lineStart, lineEnd)))
