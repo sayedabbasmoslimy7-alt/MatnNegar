@@ -33,17 +33,34 @@ object SelectionEngine {
         val start = minOf(selection.start, selection.end).coerceIn(0, text.length)
         val end = maxOf(selection.start, selection.end).coerceIn(start, text.length)
         if (start == end) return selectWord(text, start)
-        val left = if (start > 0) selectWord(text, start - 1).start else start
-        val right = if (end < text.length) selectWord(text, end).end else end
-        return TextRange(minOf(left, start), maxOf(right, end))
+
+        var leftCursor = start - 1
+        while (leftCursor >= 0 && !isWordCharacter(text[leftCursor])) leftCursor--
+        val left = if (leftCursor >= 0) selectWord(text, leftCursor).start else start
+
+        var rightCursor = end
+        while (rightCursor < text.length && !isWordCharacter(text[rightCursor])) rightCursor++
+        val right = if (rightCursor < text.length) selectWord(text, rightCursor).end else end
+        return TextRange(left, right)
     }
 
     fun contract(text: String, selection: TextRange): TextRange {
         val start = minOf(selection.start, selection.end).coerceIn(0, text.length)
         val end = maxOf(selection.start, selection.end).coerceIn(start, text.length)
         if (start == end) return selection
-        val innerStart = selectWord(text, start).let { if (it.start == start) it.end else start }
-        val innerEnd = selectWord(text, (end - 1).coerceAtLeast(0)).let { if (it.end == end) it.start else end }
-        return if (innerStart <= innerEnd) TextRange(innerStart, innerEnd) else TextRange(start)
+
+        val lastWord = selectWord(text, (end - 1).coerceAtLeast(0))
+        if (lastWord.start > start) {
+            var newEnd = lastWord.start
+            while (newEnd > start && text[newEnd - 1].isWhitespace()) newEnd--
+            return TextRange(start, newEnd)
+        }
+        val firstWord = selectWord(text, start)
+        if (firstWord.end < end) {
+            var newStart = firstWord.end
+            while (newStart < end && text[newStart].isWhitespace()) newStart++
+            return TextRange(newStart, end)
+        }
+        return TextRange(start)
     }
 }
