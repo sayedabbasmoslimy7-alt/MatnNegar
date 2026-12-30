@@ -20,6 +20,15 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(document: DocumentEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRevision(revision: DocumentRevisionEntity)
+
+    @Query("SELECT * FROM document_revisions WHERE documentId = :documentId ORDER BY timestamp DESC LIMIT 1")
+    suspend fun latestRevision(documentId: String): DocumentRevisionEntity?
+
+    @Query("DELETE FROM document_revisions WHERE documentId = :documentId AND id NOT IN (SELECT id FROM document_revisions WHERE documentId = :documentId ORDER BY timestamp DESC LIMIT 50)")
+    suspend fun trimRevisions(documentId: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacyIfAbsent(documents: List<DocumentEntity>): List<Long>
 
@@ -28,6 +37,15 @@ interface DocumentDao {
 
     @Query("SELECT * FROM document_revisions WHERE documentId = :documentId ORDER BY timestamp DESC LIMIT 50")
     suspend fun revisions(documentId: String): List<DocumentRevisionEntity>
+
+    @androidx.room.Transaction
+    suspend fun saveWithRevision(document: DocumentEntity, revision: DocumentRevisionEntity?) {
+        upsert(document)
+        if (revision != null) {
+            upsertRevision(revision)
+            trimRevisions(document.id)
+        }
+    }
 
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
