@@ -238,6 +238,8 @@ fun EditorScreen(
     val doc = loaded
 
     var title by remember { mutableStateOf(doc.title) }
+    var savedTitle by remember(docId) { mutableStateOf(doc.title) }
+    var savedBody by remember(docId) { mutableStateOf(doc.body) }
     var body by remember {
         val initialSel = if (focusStart != null && focusEnd != null) {
             TextRange(
@@ -319,8 +321,10 @@ fun EditorScreen(
         )
         runCatching { store.saveDocument(updated) }
             .onSuccess {
-                undoStack.clear()
-                redoStack.clear()
+                val normalizedTitle = updated.title
+                if (title != normalizedTitle) title = normalizedTitle
+                savedTitle = normalizedTitle
+                savedBody = updated.body
                 if (!silent) scope.launch { snackbarHost.showSnackbar("ذخیره شد") }
             }
             .onFailure {
@@ -328,7 +332,7 @@ fun EditorScreen(
             }
     }
 
-    val hasUnsaved = body.text != doc.body || title != doc.title
+    val hasUnsaved = body.text != savedBody || title != savedTitle
 
     LaunchedEffect(docId, body.text, title) {
         if (!hasUnsaved) return@LaunchedEffect
