@@ -1101,8 +1101,8 @@ private fun rememberMultiStageTextSelectionModifier(
                     3 -> {
                         releaseChange?.consume()
                         val text = latestBody.text
-                        val lineStart = text.lastIndexOf('\\n', offset - 1) + 1
-                        val nextBreak = text.indexOf('\\n', offset)
+                        val lineStart = text.lastIndexOf('\n', offset - 1) + 1
+                        val nextBreak = text.indexOf('\n', offset)
                         val lineEnd = if (nextBreak >= 0) nextBreak else text.length
                         latestOnBody(
                             latestBody.copy(
