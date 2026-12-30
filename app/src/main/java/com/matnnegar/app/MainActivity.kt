@@ -335,6 +335,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 throw error
             } catch (_: Exception) {
                 saved = false
+                startupWarning = "ذخیره‌سازی ناموفق بود؛ اتصال پایگاه داده یا فضای دستگاه را بررسی کنید."
             }
         }
     }
