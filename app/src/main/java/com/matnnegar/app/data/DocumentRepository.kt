@@ -19,4 +19,7 @@ class DocumentRepository(private val dao: DocumentDao) {
     }
 
     suspend fun find(id: String): DocumentEntity? = dao.findById(id)
+
+    suspend fun importLegacyDocuments(documents: List<DocumentEntity>): Int =
+        dao.insertLegacyIfAbsent(documents).count { it != -1L }
 }
