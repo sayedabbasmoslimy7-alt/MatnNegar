@@ -16,7 +16,7 @@ class ParserFeatureTest {
     }
 
     @Test fun incompleteBoxesKeepTheirEntireBodyInPreviewRange() {
-        val source = """ + '"\"\"\"[draft]\nkeep all characters"' + """.trimIndent()
+        val source = "\"\"\"[draft]\nkeep all characters"
         val box = TextParser.parse(source).boxes.single()
         assertEquals(source.length, box.contentEndOffset)
         assertEquals("keep all characters", source.substring(box.titleEndOffset, box.contentEndOffset))
