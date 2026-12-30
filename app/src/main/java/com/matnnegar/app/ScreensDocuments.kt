@@ -3,6 +3,9 @@ package com.matnnegar.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
+import java.text.BreakIterator
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,6 +27,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -32,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -867,6 +877,18 @@ private fun EditorTab(
     imeVisible: Boolean,
     chromeCollapsed: Boolean
 ) {
+    var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val editorVisualTransformation = remember(codeRanges, showLineNumbers, imeVisible) {
+        SyntaxLtrTransformation(
+            codeRanges = codeRanges,
+            showLineNumbers = showLineNumbers,
+            trailingBlankLines = if (imeVisible) 9 else 0
+        )
+    }
+    val editorOffsetMapping = remember(body.text, editorVisualTransformation) {
+        editorVisualTransformation.filter(AnnotatedString(body.text)).offsetMapping
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -952,12 +974,20 @@ private fun EditorTab(
             value = body,
             onValueChange = onBody,
             label = { if (!focusMode && !imeVisible) Text("متن") else null },
-            modifier = Modifier.weight(1f).fillMaxWidth().imePadding(),
-            visualTransformation = SyntaxLtrTransformation(
-                codeRanges = codeRanges,
-                showLineNumbers = showLineNumbers,
-                trailingBlankLines = if (imeVisible) 9 else 0
-            ),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .imePadding()
+                .then(
+                    rememberMultiStageTextSelectionModifier(
+                        body = body,
+                        onBody = onBody,
+                        textLayout = editorTextLayout,
+                        offsetMapping = editorOffsetMapping
+                    )
+                ),
+            onTextLayout = { editorTextLayout = it },
+            visualTransformation = editorVisualTransformation,
             textStyle = LocalTextStyle.current.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = fontSize.sp,
@@ -965,6 +995,149 @@ private fun EditorTab(
             )
         )
     }
+}
+
+@Composable
+private fun rememberMultiStageTextSelectionModifier(
+    body: TextFieldValue,
+    onBody: (TextFieldValue) -> Unit,
+    textLayout: TextLayoutResult?,
+    offsetMapping: OffsetMapping
+): Modifier {
+    val latestBody by rememberUpdatedState(body)
+    val latestOnBody by rememberUpdatedState(onBody)
+    val latestTextLayout by rememberUpdatedState(textLayout)
+    val latestOffsetMapping by rememberUpdatedState(offsetMapping)
+
+    return Modifier.pointerInput(body.text) {
+        var tapCount = 0
+        var lastTapTime = 0L
+        var lastTapPosition = Offset.Zero
+        var lastTapOffset = 0
+        awaitEachGesture {
+            val down = awaitFirstDown(
+                requireUnconsumed = false,
+                pass = PointerEventPass.Initial
+            )
+            val nowAtDown = SystemClock.uptimeMillis()
+            val isSecondTapCandidate =
+                tapCount == 1 &&
+                nowAtDown - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+            val anchorWord = if (isSecondTapCandidate) {
+                wordRangeAt(latestBody.text, lastTapOffset)
+            } else null
+            var dragSelectionActive = false
+            var movedBeyondSlop = false
+            var released = false
+            var releasePosition = down.position
+            var releaseChange: PointerInputChange? = null
+
+            while (!released) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val distance = (change.position - down.position).getDistance()
+                if (distance > viewConfiguration.touchSlop) {
+                    movedBeyondSlop = true
+                    if (anchorWord != null) dragSelectionActive = true
+                }
+                if (dragSelectionActive) {
+                    val text = latestBody.text
+                    val layout = latestTextLayout
+                    if (layout != null && text.isNotEmpty()) {
+                        val transformed = layout.getOffsetForPosition(change.position)
+                        val offset = latestOffsetMapping.transformedToOriginal(
+                            transformed
+                        ).coerceIn(0, text.length)
+                        val anchor = if (offset < lastTapOffset) {
+                            anchorWord!!.end
+                        } else {
+                            anchorWord!!.start
+                        }
+                        val targetWord = wordRangeAt(text, offset)
+                        val target = if (offset < lastTapOffset) {
+                            targetWord.start
+                        } else {
+                            targetWord.end
+                        }
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(
+                                    minOf(anchor, target),
+                                    maxOf(anchor, target)
+                                )
+                            )
+                        )
+                    }
+                    change.consume()
+                }
+                if (change.changedToUpIgnoreConsumed()) {
+                    releasePosition = change.position
+                    releaseChange = change
+                    released = true
+                }
+            }
+
+            if (dragSelectionActive) {
+                tapCount = 0
+            } else if (!movedBeyondSlop && released) {
+                val now = SystemClock.uptimeMillis()
+                val closeToPrevious =
+                    (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+                tapCount = if (
+                    now - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                    closeToPrevious
+                ) tapCount + 1 else 1
+                val layout = latestTextLayout
+                val offset = if (layout != null) {
+                    latestOffsetMapping.transformedToOriginal(
+                        layout.getOffsetForPosition(releasePosition)
+                    ).coerceIn(0, latestBody.text.length)
+                } else latestBody.selection.start.coerceIn(0, latestBody.text.length)
+                lastTapTime = now
+                lastTapPosition = down.position
+                lastTapOffset = offset
+                when (tapCount) {
+                    3 -> {
+                        releaseChange?.consume()
+                        val text = latestBody.text
+                        val lineStart = text.lastIndexOf('\n', offset - 1) + 1
+                        val nextBreak = text.indexOf('\n', offset)
+                        val lineEnd = if (nextBreak >= 0) nextBreak else text.length
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(lineStart, lineEnd)
+                            )
+                        )
+                    }
+                    4 -> {
+                        releaseChange?.consume()
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(0, latestBody.text.length)
+                            )
+                        )
+                        tapCount = 0
+                    }
+                }
+            } else {
+                tapCount = 0
+            }
+        }
+    }
+}
+
+private fun wordRangeAt(text: String, offset: Int): TextRange {
+    if (text.isEmpty()) return TextRange.Zero
+    val probe = offset.coerceIn(0, text.length - 1)
+    val iterator = BreakIterator.getWordInstance(Locale.ROOT)
+    iterator.setText(text)
+    var start = iterator.preceding((probe + 1).coerceAtMost(text.length))
+    if (start == BreakIterator.DONE) start = 0
+    var end = iterator.following(probe)
+    if (end == BreakIterator.DONE) end = text.length
+    if (start >= end) return TextRange(probe, (probe + 1).coerceAtMost(text.length))
+    return TextRange(start, end)
 }
 
 private fun isRtlLine(line: String): Boolean {
@@ -1056,7 +1229,7 @@ private sealed class PreviewBlock {
 }
 
 private fun scanTreeEdges(source: String, codeRanges: List<Pair<Int, Int>>): List<TreeEdge> {
-    val regex = Regex("""^\s*(.+?)\s*-->\s*(.+?)\s*$""")
+        val regex = Regex("""^\s*(.+?)\s*>\s*(.+?)\s*$""")
     val result = mutableListOf<TreeEdge>()
     var pos = 0
     while (pos <= source.length) {
@@ -1180,7 +1353,7 @@ private fun buildBoxParts(
     treeBlocks.forEach { tb ->
         if (tb.start >= start && tb.end <= end) {
             val inChild = box.children.any { tb.start >= it.startOffset && tb.end <= it.endOffset }
-            if (!inChild) events.add(tb.start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
+            if (!inChild) events.add(start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
         }
     }
     dividers.forEach { d ->
@@ -1201,7 +1374,7 @@ private fun buildBoxParts(
             if (!inChild) events.add(l.start to PreviewBlock.Link(l))
         }
     }
-    events.sortBy { it.first }
+    events.sortWith(compareBy<Pair<Int, PreviewBlock>> { if (it.second is PreviewBlock.TreeBlock) 0 else 1 }.thenBy { it.first })
 
     val result = mutableListOf<PreviewBlock>()
     var pos = start
@@ -1880,65 +2053,109 @@ private fun TreeBlockView(
     val roots = remember(edges) { TextParser.treeRoots(edges) }
     val clipboard = LocalClipboardManager.current
     val highlighted = highlight != null && highlight.start <= spanEnd && highlight.end >= spanStart
+    var outputMode by remember(edges) { mutableIntStateOf(0) }
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        roots.forEach { root ->
-            TreeRootNode(
-                node = root,
-                indent = 0,
-                clipboard = clipboard,
-                highlighted = highlighted,
-                onJumpToEditor = { onJumpToEditor(spanStart, spanEnd) }
-            )
-        }
-    }
-}
+    val plainOutput = remember(roots) { treeToIndentedText(roots) }
+    val branchOutput = remember(roots) { treeToBranchText(roots) }
+    val activeOutput = if (outputMode == 0) plainOutput else branchOutput
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TreeRootNode(
-    node: TreeNode,
-    indent: Int,
-    clipboard: androidx.compose.ui.platform.ClipboardManager,
-    highlighted: Boolean,
-    onJumpToEditor: () -> Unit
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                    else Color.Transparent
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { outputMode = 0 }, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                Icons.Default.FormatListBulleted,
+                                contentDescription = "خروجی متنی درخت",
+                                tint = if (outputMode == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { outputMode = 1 }, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                Icons.Default.AccountTree,
+                                contentDescription = "خروجی شاخه‌ای درخت",
+                                tint = if (outputMode == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { clipboard.setText(AnnotatedString(activeOutput)) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, "کپی خروجی درخت", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Text(
+                        "Mermaid",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = activeOutput,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            else Color.Transparent
+                        )
+                        .combinedClickable(
+                            onClick = { onJumpToEditor(spanStart, spanEnd) },
+                            onLongClick = { clipboard.setText(AnnotatedString(activeOutput)) }
+                        )
+                        .padding(vertical = 4.dp),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Start
                 )
-                .padding(start = (indent * 16).dp, top = 2.dp, bottom = 2.dp)
-                .combinedClickable(
-                    onClick = { onJumpToEditor() },
-                    onLongClick = { clipboard.setText(AnnotatedString(nodeToText(node))) }
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(if (indent == 0) "•" else "↳", color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(6.dp))
-            Text(node.name, fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.Normal)
-        }
-        node.children.forEach {
-            TreeRootNode(it, indent + 1, clipboard, highlighted, onJumpToEditor)
+            }
         }
     }
 }
 
-private fun nodeToText(node: TreeNode): String = buildString {
-    append(node.name)
-    if (node.children.isNotEmpty()) {
-        append("\n")
-        node.children.forEachIndexed { i, child ->
-            append("  ")
-            append(child.name)
-            if (i < node.children.size - 1) append("\n")
+private fun treeToIndentedText(roots: List<TreeNode>): String = buildString {
+    fun appendNode(node: TreeNode, depth: Int) {
+        append(">".repeat(depth))
+        if (depth > 0) append(" ")
+        append(node.name)
+        append('\n')
+        node.children.forEach { appendNode(it, depth + 1) }
+    }
+    roots.forEach { appendNode(it, 0) }
+}.trimEnd()
+
+private fun treeToBranchText(roots: List<TreeNode>): String = buildString {
+    fun appendNode(node: TreeNode, prefix: String, isLast: Boolean, isRoot: Boolean) {
+        if (isRoot) {
+            append(node.name)
+            append('\n')
+        } else {
+            append(prefix)
+            append(if (isLast) "└── " else "├── ")
+            append(node.name)
+            append('\n')
+        }
+        val childPrefix = if (isRoot) "" else prefix + if (isLast) "    " else "│   "
+        node.children.forEachIndexed { index, child ->
+            appendNode(child, childPrefix, index == node.children.lastIndex, false)
         }
     }
-}
+    roots.forEachIndexed { index, root ->
+        if (index > 0) append('\n')
+        appendNode(root, "", true, true)
+    }
+}.trimEnd()
 
 @Composable
 private fun UserBubble(content: String, highlighted: Boolean, onClick: () -> Unit) {
