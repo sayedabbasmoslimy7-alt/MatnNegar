@@ -20,6 +20,9 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(document: DocumentEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLegacyIfAbsent(documents: List<DocumentEntity>): List<Long>
+
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
 
