@@ -30,6 +30,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -473,45 +483,63 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     if (!focusMode) {
                         TextField(value = title, onValueChange = ::recordTitle, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
                         TabRow(selectedTabIndex = selectedPage) {
-                            Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
-                            Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
+                            Tab(
+                                selectedPage == 0,
+                                onClick = { selectedPage = 0 },
+                                icon = { Icon(Icons.Filled.Edit, contentDescription = "ویرایشگر") }
+                            )
+                            Tab(
+                                selectedPage == 1,
+                                onClick = { selectedPage = 1 },
+                                icon = { Icon(Icons.Filled.Visibility, contentDescription = "پیش‌نمایش") }
+                            )
                         }
                     }
                     if (selectedPage == 0) {
                         if (!focusMode) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                if (undo.isNotEmpty()) {
-                                    redo.add(EditSnapshot(title, draft.text))
-                                    val restored = undo.removeAt(undo.lastIndex)
-                                    title = restored.title
-                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
-                                    editVersion++
-                                    saved = false
-                                }
-                            }, enabled = undo.isNotEmpty() && document != null) { Text("برگشت") }
-                            OutlinedButton(onClick = {
-                                if (redo.isNotEmpty()) {
-                                    undo.add(EditSnapshot(title, draft.text))
-                                    val restored = redo.removeAt(redo.lastIndex)
-                                    title = restored.title
-                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
-                                    editVersion++
-                                    saved = false
-                                }
-                            }, enabled = redo.isNotEmpty() && document != null) { Text("بازانجام") }
-                            Button(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) { Text("ذخیره") }
-                            OutlinedButton(onClick = { showSettings = true }) { Text("تنظیمات") }
-                            OutlinedButton(
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(
                                 onClick = {
-                                    val current = document ?: return@OutlinedButton
+                                    if (undo.isNotEmpty()) {
+                                        redo.add(EditSnapshot(title, draft.text))
+                                        val restored = undo.removeAt(undo.lastIndex)
+                                        title = restored.title
+                                        draft = TextFieldValue(restored.body, TextRange(restored.body.length))
+                                        editVersion++
+                                        saved = false
+                                    }
+                                },
+                                enabled = undo.isNotEmpty() && document != null
+                            ) { Icon(Icons.Filled.Undo, contentDescription = "برگشت") }
+                            IconButton(
+                                onClick = {
+                                    if (redo.isNotEmpty()) {
+                                        undo.add(EditSnapshot(title, draft.text))
+                                        val restored = redo.removeAt(redo.lastIndex)
+                                        title = restored.title
+                                        draft = TextFieldValue(restored.body, TextRange(restored.body.length))
+                                        editVersion++
+                                        saved = false
+                                    }
+                                },
+                                enabled = redo.isNotEmpty() && document != null
+                            ) { Icon(Icons.Filled.Redo, contentDescription = "بازانجام") }
+                            IconButton(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) {
+                                Icon(Icons.Filled.Save, contentDescription = "ذخیره")
+                            }
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(Icons.Filled.Settings, contentDescription = "تنظیمات")
+                            }
+                            IconButton(
+                                onClick = {
+                                    val current = document ?: return@IconButton
                                     scope.launch {
                                         history = repository.revisions(current.id)
                                         showHistory = true
                                     }
                                 },
                                 enabled = document != null
-                            ) { Text("تاریخچه") }
+                            ) { Icon(Icons.Filled.History, contentDescription = "تاریخچه") }
                             Box {
                                 OutlinedButton(onClick = { insertMenuExpanded = true }, enabled = document != null) { Text("+") }
                                 DropdownMenu(
