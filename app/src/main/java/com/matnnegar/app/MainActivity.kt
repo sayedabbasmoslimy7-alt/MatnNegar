@@ -62,6 +62,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -179,7 +180,15 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
     }
     val editorFontFamily = remember(fontFamilyName) {
-        FontFamily(Typeface.create(fontFamilyName, Typeface.NORMAL))
+        when (fontFamilyName) {
+            "Vazirmatn" -> FontFamily(Font(R.font.vazirmatn_regular))
+            "B Lotus" -> FontFamily(Typeface.create("B Lotus", Typeface.NORMAL))
+            "Sahel" -> FontFamily(Typeface.create("Sahel", Typeface.NORMAL))
+            "Noto Naskh Arabic" -> FontFamily(Typeface.create("Noto Naskh Arabic", Typeface.NORMAL))
+            "Monospace" -> FontFamily.Monospace
+            "Sans Serif" -> FontFamily.SansSerif
+            else -> FontFamily.Serif
+        }
     }
     var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val editorOffsetMapping = remember(draft.text, editorTransformation) {
