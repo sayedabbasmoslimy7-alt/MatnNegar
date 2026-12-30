@@ -98,7 +98,9 @@ data class SearchHit(
     val documentId: String,
     val documentTitle: String,
     val snippet: String,
-    val offset: Int
+    val offset: Int,
+    val matchEnd: Int = offset,
+    val query: String = ""
 )
 
 data class TreeNode(

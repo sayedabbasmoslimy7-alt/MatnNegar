@@ -66,6 +66,15 @@ interface DocumentDao {
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM document_revisions WHERE documentId = :id")
+    suspend fun deleteRevisionsForDocument(id: String)
+
+    @androidx.room.Transaction
+    suspend fun deleteDocumentAndRevisions(id: String) {
+        deleteRevisionsForDocument(id)
+        delete(id)
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacySettings(settings: List<AppSettingEntity>): List<Long>
 
@@ -74,6 +83,12 @@ interface DocumentDao {
 
     @Query("SELECT * FROM app_settings ORDER BY settingKey")
     suspend fun allSettings(): List<AppSettingEntity>
+
+    @Query("SELECT * FROM documents ORDER BY updatedAt DESC")
+    suspend fun allDocuments(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' ORDER BY updatedAt DESC LIMIT 100")
+    suspend fun searchDocuments(query: String): List<DocumentEntity>
 
     @Query("SELECT COUNT(*) FROM documents")
     suspend fun count(): Int
