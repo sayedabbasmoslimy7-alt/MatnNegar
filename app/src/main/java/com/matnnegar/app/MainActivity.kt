@@ -458,6 +458,41 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("انتخاب همه متن") },
+                                        onClick = {
+                                            draft = draft.copy(selection = TextRange(0, draft.text.length))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتخاب کلمه") },
+                                        onClick = {
+                                            draft = draft.copy(selection = SelectionEngine.selectWord(draft.text, draft.selection.end))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("انتخاب خط جاری") },
+                                        onClick = {
+                                            draft = draft.copy(selection = SelectionEngine.selectLine(draft.text, draft.selection.end))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("گسترش انتخاب") },
+                                        onClick = {
+                                            draft = draft.copy(selection = SelectionEngine.expand(draft.text, draft.selection))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("کوچک‌کردن انتخاب") },
+                                        onClick = {
+                                            draft = draft.copy(selection = SelectionEngine.contract(draft.text, draft.selection))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("خط جداکننده") },
                                         onClick = { insertTemplate("---") }
                                     )
