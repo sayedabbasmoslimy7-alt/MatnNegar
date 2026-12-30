@@ -999,9 +999,12 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                             return@launch
                                         }
                                         val selected = repository.find(item.id) ?: return@launch
+                                        val selectedSettings = repository.settings().associate { it.key to it.value }
+                                        sourceUri = selectedSettings["document.source_uri.${selected.id}"]
+                                            ?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                                        fileDirty = selectedSettings["document.file_dirty.${selected.id}"]?.toBooleanStrictOrNull()
+                                            ?: (sourceUri == null)
                                         document = selected
-                                        sourceUri = null
-                                        fileDirty = true
                                         title = selected.title
                                         draft = TextFieldValue(selected.body, TextRange(selected.body.length))
                                         undo.clear()
