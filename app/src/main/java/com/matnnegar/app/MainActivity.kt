@@ -45,6 +45,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.matnnegar.app.data.DocumentEntity
 import com.matnnegar.app.data.DocumentRepository
+import com.matnnegar.app.data.LegacyDataMigrator
 import com.matnnegar.app.data.MatnDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
