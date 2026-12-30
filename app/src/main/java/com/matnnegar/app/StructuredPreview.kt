@@ -282,10 +282,11 @@ private fun TreePreview(nodes: List<TreeNode>) {
                         nodes.forEach { collect(it, "") }
                     }
                     Text(paths.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                    nodes.forEach { TreeNodeActions(it) }
                 } else {
                     Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 }
+                // Keep the same per-node copy and collapse actions available in both views.
+                nodes.forEach { TreeNodeActions(it) }
             }
         }
     }
