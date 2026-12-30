@@ -45,4 +45,33 @@ class DocumentRepositoryTest {
         assertEquals(emptyList<DocumentEntity>(), repository.searchDocuments("عبارت ناموجود"))
         assertEquals(emptyList<DocumentEntity>(), repository.searchDocuments(" "))
     }
+    @Test
+    fun backupRoundTripRestoresDocumentsHistoryAndSettingsWithoutLoss() = runBlocking {
+        val original = repository.createDocument("سند پشتیبان")
+        repository.save(original.copy(body = "متن فارسی و English"))
+        repository.saveSetting("theme.theme", "dark")
+        val json = BackupManager(repository).exportJson()
+
+        val target = Room.inMemoryDatabaseBuilder(
+            RuntimeEnvironment.getApplication(),
+            MatnDatabase::class.java
+        ).allowMainThreadQueries().build()
+        try {
+            val targetRepository = DocumentRepository(target.documents())
+            val restored = BackupManager(targetRepository).restoreMerge(json)
+            assertEquals(1, restored.documents)
+            assertEquals(1, restored.revisions)
+            assertEquals(1, restored.settings)
+            assertEquals("متن فارسی و English", targetRepository.find(original.id)?.body)
+            assertEquals("dark", targetRepository.settings().single().value)
+
+            val secondRestore = BackupManager(targetRepository).restoreMerge(json)
+            assertEquals(0, secondRestore.documents)
+            assertEquals(0, secondRestore.revisions)
+            assertEquals(0, secondRestore.settings)
+        } finally {
+            target.close()
+        }
+    }
+
 }
