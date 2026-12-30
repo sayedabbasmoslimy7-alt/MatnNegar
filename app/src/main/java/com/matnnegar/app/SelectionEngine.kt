@@ -3,8 +3,16 @@ package com.matnnegar.app
 import androidx.compose.ui.text.TextRange
 
 object SelectionEngine {
-    private fun isWordCharacter(char: Char): Boolean =
-        char.isLetterOrDigit() || char == '_'
+    private fun isWordCharacter(char: Char): Boolean {
+        val type = Character.getType(char)
+        return char.isLetterOrDigit() ||
+            char == '_' ||
+            char == '\u200C' ||
+            char == '\u200D' ||
+            type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.COMBINING_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt()
+    }
 
     fun selectWord(text: String, offset: Int): TextRange {
         if (text.isEmpty()) return TextRange(0)
