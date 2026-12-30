@@ -826,9 +826,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                if (item.id != document?.id) {
-                                    TextButton(onClick = { pendingDeleteDocument = item }) { Text("حذف") }
-                                }
+                                TextButton(onClick = { pendingDeleteDocument = item }) { Text("حذف") }
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
@@ -930,7 +928,17 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
+                        val deletingCurrent = target.id == document?.id
                         repository.deleteDocument(target.id)
+                        if (deletingCurrent) {
+                            val replacement = repository.createDocument()
+                            document = replacement
+                            title = replacement.title
+                            draft = TextFieldValue("", TextRange(0))
+                            undo.clear()
+                            redo.clear()
+                            saved = true
+                        }
                         documentList = repository.allDocuments()
                         pendingDeleteDocument = null
                     }
