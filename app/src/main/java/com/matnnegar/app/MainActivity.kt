@@ -81,6 +81,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
+private data class EditSnapshot(val title: String, val body: String)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,8 +109,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var title by remember { mutableStateOf("متن‌نگار") }
     var selectedPage by remember { mutableStateOf(0) }
     var insertMenuExpanded by remember { mutableStateOf(false) }
-    val undo = remember { mutableStateListOf<String>() }
-    val redo = remember { mutableStateListOf<String>() }
+    val undo = remember { mutableStateListOf<EditSnapshot>() }
+    val redo = remember { mutableStateListOf<EditSnapshot>() }
     var saved by remember { mutableStateOf(true) }
     var startupWarning by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
@@ -286,13 +288,24 @@ private fun MatnNegarApp(importUri: Uri? = null) {
 
     fun recordEdit(value: TextFieldValue) {
         if (value.text != draft.text) {
-            undo.add(draft.text)
+            undo.add(EditSnapshot(title, draft.text))
             if (undo.size > 100) undo.removeAt(0)
             redo.clear()
             editVersion++
             saved = false
         }
         draft = value
+    }
+
+    fun recordTitle(value: String) {
+        if (value != title) {
+            undo.add(EditSnapshot(title, draft.text))
+            if (undo.size > 100) undo.removeAt(0)
+            redo.clear()
+            title = value
+            editVersion++
+            saved = false
+        }
     }
 
     fun insertTemplate(template: String, cursorInTemplate: Int = template.length) {
@@ -375,8 +388,12 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         offsetMapping = editorOffsetMapping
     )
 
+    val hasUnsavedChanges = document?.let { it.title != title || it.body != draft.text } ?: false
     LaunchedEffect(draft.text, title, document?.id) {
-        if (document == null) return@LaunchedEffect
+        if (!hasUnsavedChanges) {
+            saved = true
+            return@LaunchedEffect
+        }
         saved = false
         delay(30_000)
         persistSnapshot()
@@ -416,7 +433,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!focusMode) {
-                        TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
+                        TextField(value = title, onValueChange = ::recordTitle, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
                         TabRow(selectedTabIndex = selectedPage) {
                             Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
                             Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
@@ -436,9 +453,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             }, enabled = undo.isNotEmpty() && document != null) { Text("برگشت") }
                             OutlinedButton(onClick = {
                                 if (redo.isNotEmpty()) {
-                                    undo.add(draft.text)
+                                    undo.add(EditSnapshot(title, draft.text))
                                     val restored = redo.removeAt(redo.lastIndex)
-                                    draft = TextFieldValue(restored, TextRange(restored.length))
+                                    title = restored.title
+                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
                                     editVersion++
                                     saved = false
                                 }
