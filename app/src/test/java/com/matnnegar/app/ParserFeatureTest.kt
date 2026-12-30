@@ -102,4 +102,16 @@ class ParserFeatureTest {
         assertEquals("سلول", andHits.single().query)
     }
 
+    @Test fun editorTransformationKeepsSourceOffsetsAcrossMixedDirectionsAndLineNumbers() {
+        val source = "سلام English\\nA --> B"
+        val transformed = SyntaxLtrTransformation(emptyList(), showLineNumbers = true)
+            .filter(androidx.compose.ui.text.AnnotatedString(source))
+        for (offset in 0..source.length) {
+            val mapped = transformed.offsetMapping.originalToTransformed(offset)
+            assertEquals(offset, transformed.offsetMapping.transformedToOriginal(mapped))
+        }
+        assertTrue(transformed.text.text.contains("1"))
+        assertTrue(transformed.text.text.contains("2"))
+    }
+
 }
