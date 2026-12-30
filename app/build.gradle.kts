@@ -1,3 +1,10 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
 val releaseKeystorePath = providers.environmentVariable("MATNNEGAR_KEYSTORE_PATH").orNull
 val releaseKeystorePassword = providers.environmentVariable("MATNNEGAR_KEYSTORE_PASSWORD").orNull
 val releaseKeyAlias = providers.environmentVariable("MATNNEGAR_KEY_ALIAS").orNull
@@ -9,12 +16,6 @@ val releaseSigningConfigured = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
-}
 android {
     namespace = "com.matnnegar.app"
     compileSdk = 35
