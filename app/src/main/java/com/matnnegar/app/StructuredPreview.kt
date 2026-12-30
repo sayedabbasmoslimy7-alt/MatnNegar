@@ -47,7 +47,9 @@ fun StructuredPreview(
     source: String,
     collapsedIds: Set<String> = emptySet(),
     onToggleCollapse: (String) -> Unit = {},
-    onJumpToSource: (Int, Int) -> Unit = { _, _ -> }
+    onJumpToSource: (Int, Int) -> Unit = { _, _ -> },
+    filterText: String = "",
+    fontFamily: FontFamily = FontFamily.Default
 ) {
     val parsed = TextParser.parse(source)
     val events = mutableListOf<PreviewEvent>()
@@ -86,27 +88,33 @@ fun StructuredPreview(
         offset = end + 1
     }
 
+    val visibleEvents = events.filter {
+        PreviewFilterEngine.matches(source, it.start, it.end, filterText)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (events.isEmpty()) {
-            Text("پیش‌نمایش سند خالی است", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (visibleEvents.isEmpty()) {
+            Text(
+                if (filterText.isBlank()) "پیش‌نمایش سند خالی است" else "بلوک منطبق پیدا نشد",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        events.sortedBy { it.start }.forEach { event ->
+        visibleEvents.sortedBy { it.start }.forEach { event ->
             Box(
                 Modifier.fillMaxWidth().clickable {
                     onJumpToSource(event.start, event.end)
                 }
             ) {
                 when (event.kind) {
-                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse) }
-                    "message" -> event.message?.let { MessagePreview(it) }
-                    "table" -> event.table?.let { TablePreview(it) }
+                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily) }
+                    "message" -> event.message?.let { MessagePreview(it, fontFamily) }
+                    "table" -> event.table?.let { TablePreview(it, fontFamily) }
                     "heading" -> event.heading?.let {
-                        Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level))
+                        Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level), fontFamily = fontFamily)
                     }
                     "divider" -> HorizontalDivider()
-                    "link" -> event.link?.let { LinkPreview(it) }
+                    "link" -> event.link?.let { LinkPreview(it, fontFamily) }
                     "tree" -> TreePreview(event.treeNodes.orEmpty())
-                    else -> Text(event.text, fontSize = 16.sp)
+                    else -> Text(event.text, fontSize = 16.sp, fontFamily = fontFamily)
                 }
             }
         }
@@ -118,7 +126,8 @@ private fun BoxPreview(
     source: String,
     box: ParsedBox,
     collapsedIds: Set<String>,
-    onToggleCollapse: (String) -> Unit
+    onToggleCollapse: (String) -> Unit,
+    fontFamily: FontFamily
 ) {
     var expanded by androidx.compose.runtime.remember(box.id, box.id in collapsedIds) {
         androidx.compose.runtime.mutableStateOf(box.id !in collapsedIds)
@@ -126,7 +135,7 @@ private fun BoxPreview(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = fontFamily)
                 TextButton(onClick = { expanded = !expanded; onToggleCollapse(box.id) }) {
                     Text(if (expanded) "جمع‌کردن" else "بازکردن")
                 }
@@ -138,13 +147,13 @@ private fun BoxPreview(
                     var cursor = box.titleEndOffset
                     box.children.sortedBy { it.startOffset }.forEach { child ->
                         if (child.startOffset > cursor) {
-                            Text(source.substring(cursor, child.startOffset), fontSize = 15.sp)
+                            Text(source.substring(cursor, child.startOffset), fontSize = 15.sp, fontFamily = fontFamily)
                         }
-                        BoxPreview(source, child, collapsedIds, onToggleCollapse)
+                        BoxPreview(source, child, collapsedIds, onToggleCollapse, fontFamily)
                         cursor = maxOf(cursor, child.endOffset)
                     }
                     if (cursor < box.contentEndOffset) {
-                        Text(source.substring(cursor, box.contentEndOffset), fontSize = 15.sp)
+                        Text(source.substring(cursor, box.contentEndOffset), fontSize = 15.sp, fontFamily = fontFamily)
                     }
                 }
             }
@@ -162,7 +171,7 @@ private fun LinkPreview(link: ParsedLink) {
 }
 
 @Composable
-private fun MessagePreview(message: ParsedMessage) {
+private fun MessagePreview(message: ParsedMessage, fontFamily: FontFamily) {
     val user = message.role == "user"
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -172,13 +181,13 @@ private fun MessagePreview(message: ParsedMessage) {
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(if (user) "کاربر" else "برنامه", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(message.content)
+            Text(message.content, fontFamily = fontFamily)
         }
     }
 }
 
 @Composable
-private fun TablePreview(table: ParsedTable) {
+private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
     val naturalLengths = (0 until columnCount).map { index ->
