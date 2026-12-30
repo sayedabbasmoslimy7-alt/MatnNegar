@@ -218,7 +218,8 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                     cell.text,
                     modifier = Modifier.weight(w).padding(8.dp),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    fontFamily = fontFamily
                 )
             }
         }
@@ -232,7 +233,8 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                     Text(
                         cell?.text.orEmpty(),
                         modifier = Modifier.weight(w).padding(8.dp),
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        fontFamily = fontFamily
                     )
                 }
             }
