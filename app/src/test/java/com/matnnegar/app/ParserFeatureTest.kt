@@ -6,13 +6,7 @@ import org.junit.Test
 
 class ParserFeatureTest {
     @Test fun parsesNestedBoxesAndKeepsTheirSourceRanges() {
-        val source = """\"\"\"[outer]
-before
-\"\"\"[inner]
-inside
-\"\"\"
-after
-\"\"\""""
+        val source = "\"\"\"[outer]\nbefore\n\"\"\"[inner]\ninside\n\"\"\"\nafter\n\"\"\""
         val parsed = TextParser.parse(source)
         assertEquals(1, parsed.boxes.size)
         assertEquals("outer", parsed.boxes.first().title)
@@ -22,7 +16,7 @@ after
     }
 
     @Test fun parsesRelativeColumnWeightsAndAbsoluteCellOffsets() {
-        val source = "before\\n| <12> Name | <15> Description |\\n---\\n| Ada | Engineer |\\nafter"
+        val source = "before\n| <12> Name | <15> Description |\n---\n| Ada | Engineer |\nafter"
         val table = TableParser.parse(source).single()
         assertEquals(listOf(12, 15), table.columnWeights)
         assertEquals("Name", table.header[0].text)
@@ -31,7 +25,7 @@ after
     }
 
     @Test fun codeBoxesDoNotParseTreeSyntaxInsideCode() {
-        val source = "\"\"\"[python]\\nA --> B\\n\"\"\"\\nA --> C"
+        val source = "\"\"\"[python]\nA --> B\n\"\"\"\nA --> C"
         val parsed = TextParser.parse(source)
         assertEquals(listOf("A" to "C"), parsed.treeEdges)
         assertTrue(parsed.allBoxes.single().isCode)
