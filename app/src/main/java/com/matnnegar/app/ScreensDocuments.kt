@@ -3,6 +3,7 @@ package com.matnnegar.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,6 +25,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -867,6 +873,10 @@ private fun EditorTab(
     imeVisible: Boolean,
     chromeCollapsed: Boolean
 ) {
+    val latestBody by rememberUpdatedState(body)
+    val latestOnBody by rememberUpdatedState(onBody)
+    val multiTapSlopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -952,7 +962,44 @@ private fun EditorTab(
             value = body,
             onValueChange = onBody,
             label = { if (!focusMode && !imeVisible) Text("متن") else null },
-            modifier = Modifier.weight(1f).fillMaxWidth().imePadding(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .imePadding()
+                .pointerInput(multiTapSlopPx) {
+                    var tapCount = 0
+                    var lastTapTime = 0L
+                    var lastTapPosition = Offset.Zero
+                    awaitEachGesture {
+                        val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        if (up != null) {
+                            val now = SystemClock.uptimeMillis()
+                            val closeToPrevious = (down.position - lastTapPosition).getDistance() <= multiTapSlopPx
+                            tapCount = if (now - lastTapTime <= 500L && closeToPrevious) tapCount + 1 else 1
+                            lastTapTime = now
+                            lastTapPosition = down.position
+                            when (tapCount) {
+                                3 -> {
+                                    val text = latestBody.text
+                                    val anchor = latestBody.selection.start.coerceIn(0, text.length)
+                                    val lineStart = text.lastIndexOf('\\n', anchor - 1) + 1
+                                    val nextBreak = text.indexOf('\\n', anchor)
+                                    val lineEnd = if (nextBreak >= 0) nextBreak else text.length
+                                    up.consume()
+                                    latestOnBody(latestBody.copy(selection = TextRange(lineStart, lineEnd)))
+                                }
+                                4 -> {
+                                    up.consume()
+                                    latestOnBody(latestBody.copy(selection = TextRange(0, latestBody.text.length)))
+                                    tapCount = 0
+                                }
+                            }
+                        } else {
+                            tapCount = 0
+                        }
+                    }
+                },
             visualTransformation = SyntaxLtrTransformation(
                 codeRanges = codeRanges,
                 showLineNumbers = showLineNumbers,
