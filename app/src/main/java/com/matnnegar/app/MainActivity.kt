@@ -150,7 +150,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var document by remember { mutableStateOf<DocumentEntity?>(null) }
     var sourceUri by remember { mutableStateOf<Uri?>(null) }
     var fileDirty by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(TextFieldValue(""))
+    var draft by remember { mutableStateOf(TextFieldValue("")) }
     var title by remember { mutableStateOf("متن‌نگار") }
     var selectedPage by remember { mutableStateOf(0) }
     var insertMenuExpanded by remember { mutableStateOf(false) }
