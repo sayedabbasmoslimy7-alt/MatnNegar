@@ -169,14 +169,14 @@ private fun MatnNegarApp() {
                                     DropdownMenuItem(
                                         text = { Text("جعبه خالی") },
                                         onClick = {
-                                            val snippet = "\\"\\"\\"[عنوان]\n\n\\"\\"\\""
+                                            val snippet = "\"\"\"[عنوان]\n\n\"\"\""
                                             insertTemplate(snippet, snippet.indexOf("\n") + 1)
                                         }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("جعبه کد (Python)") },
                                         onClick = {
-                                            val snippet = "\\"\\"\\"[python]\n\n\\"\\"\\""
+                                            val snippet = "\"\"\"[python]\n\n\"\"\""
                                             insertTemplate(snippet, snippet.indexOf("\n") + 1)
                                         }
                                     )
