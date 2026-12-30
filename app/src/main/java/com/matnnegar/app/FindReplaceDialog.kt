@@ -18,6 +18,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+object FindReplaceEngine {
+    fun compile(
+        query: String,
+        useRegex: Boolean,
+        wholeWord: Boolean,
+        caseSensitive: Boolean
+    ): Regex? {
+        if (query.isEmpty()) return null
+        return runCatching {
+            var expression = if (useRegex) query else Regex.escape(query)
+            if (wholeWord) expression = "(?<![\\\\p{L}\\\\p{N}_])(?:$expression)(?![\\\\p{L}\\\\p{N}_])"
+            Regex(expression, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
+        }.getOrNull()
+    }
+
+    fun replaceAll(source: String, pattern: Regex, replacement: String): String =
+        pattern.replace(source) { replacement }
+}
+
 @Composable
 fun FindReplaceDialog(
     source: String,
@@ -31,11 +50,7 @@ fun FindReplaceDialog(
     var caseSensitive by remember { mutableStateOf(false) }
 
     val pattern = remember(findText, useRegex, wholeWord, caseSensitive) {
-        if (findText.isEmpty()) null else runCatching {
-            var expression = if (useRegex) findText else Regex.escape(findText)
-            if (wholeWord) expression = "(?<![\\p{L}\\p{N}_])(?:$expression)(?![\\p{L}\\p{N}_])"
-            Regex(expression, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
-        }.getOrNull()
+        FindReplaceEngine.compile(findText, useRegex, wholeWord, caseSensitive)
     }
     val matches = remember(pattern, source) { pattern?.findAll(source)?.count() ?: 0 }
 
@@ -85,7 +100,7 @@ fun FindReplaceDialog(
             TextButton(
                 onClick = {
                     val activePattern = pattern ?: return@TextButton
-                    onReplace(activePattern.replace(source) { replaceText })
+                    onReplace(FindReplaceEngine.replaceAll(source, activePattern, replaceText))
                 },
                 enabled = pattern != null && matches > 0
             ) { Text("جایگزینی همه") }
