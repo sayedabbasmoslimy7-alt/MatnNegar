@@ -1161,6 +1161,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Text("نمایش شماره خطوط")
                     }
                     Text("فونت متن")
+                    Text(
+                        "وزیرمتن به‌صورت آفلاین همراه برنامه است؛ B Lotus، Sahel و Noto Naskh Arabic فقط در صورت نصب بودن روی دستگاه قابل استفاده‌اند.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Box {
                         OutlinedButton(onClick = { fontMenuExpanded = true }) { Text(fontFamilyName) }
                         DropdownMenu(expanded = fontMenuExpanded, onDismissRequest = { fontMenuExpanded = false }) {
