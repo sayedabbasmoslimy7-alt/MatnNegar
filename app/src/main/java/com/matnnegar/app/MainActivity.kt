@@ -86,7 +86,7 @@ private fun MatnNegarApp() {
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var fontSize by remember { mutableStateOf(16f) }
+    var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
     var editVersion by remember { mutableStateOf(0L) }
@@ -104,7 +104,7 @@ private fun MatnNegarApp() {
         try {
             val loaded = repository.loadOrCreate()
             val storedSettings = repository.settings().associate { it.key to it.value }
-            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 16f
+            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
             lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
             darkTheme = storedSettings["theme.theme"]?.equals("dark", ignoreCase = true) ?: true
             document = loaded
