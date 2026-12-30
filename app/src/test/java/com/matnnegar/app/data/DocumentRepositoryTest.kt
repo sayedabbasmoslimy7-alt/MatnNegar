@@ -46,6 +46,36 @@ class DocumentRepositoryTest {
         assertEquals(emptyList<DocumentEntity>(), repository.searchDocuments(" "))
     }
     @Test
+    fun workingCopyIsRecoveredAfterDatabaseReopen() = runBlocking {
+        val context = RuntimeEnvironment.getApplication<android.app.Application>()
+        val databaseName = "working-copy-recovery-test.db"
+        context.deleteDatabase(databaseName)
+        val firstDatabase = Room.databaseBuilder(context, MatnDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        val documentId: String
+        try {
+            val firstRepository = DocumentRepository(firstDatabase.documents())
+            val created = firstRepository.createDocument("بازیابی پس از راه‌اندازی")
+            documentId = created.id
+            firstRepository.persistWorkingCopy(created.copy(body = "حرف پس از ریستارت"))
+        } finally {
+            firstDatabase.close()
+        }
+
+        val reopenedDatabase = Room.databaseBuilder(context, MatnDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val reopenedRepository = DocumentRepository(reopenedDatabase.documents())
+            assertEquals("حرف پس از ریستارت", reopenedRepository.find(documentId)?.body)
+        } finally {
+            reopenedDatabase.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
     fun workingCopySurvivesWithoutCreatingRevisionUntilExplicitSave() = runBlocking {
         val created = repository.createDocument("سند کاری")
         repository.persistWorkingCopy(created.copy(body = "حرف نوشته‌شده"))
