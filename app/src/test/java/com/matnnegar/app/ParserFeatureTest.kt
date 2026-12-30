@@ -115,13 +115,13 @@ class ParserFeatureTest {
     }
 
     @Test fun diffEngineMarksAddedRemovedAndUnchangedLines() {
-        val diff = DiffEngine.diff("one\\ntwo\\nthree", "one\\nTWO\\nthree\\nfour")
+        val diff = DiffEngine.diff("one\ntwo\nthree", "one\nTWO\nthree\nfour")
         assertEquals(listOf("  one", "- two", "+ TWO", "  three", "+ four"), diff)
     }
 
     @Test fun diffEngineBoundsLargeComparisons() {
-        val old = (1..1500).joinToString("\\n") { "line $it" }
-        val newer = (1..1500).joinToString("\\n") { "changed $it" }
+        val old = (1..1500).joinToString("\n") { "line $it" }
+        val newer = (1..1500).joinToString("\n") { "changed $it" }
         assertTrue(DiffEngine.diff(old, newer, maxCells = 100).last().contains("محدود شد"))
     }
 
