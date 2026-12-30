@@ -199,10 +199,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         ?.takeIf { it.isNotBlank() }
                         ?: "سند واردشده"
                     val importedDocument = repository.createDocument(importedTitle)
-                    document = importedDocument
+                    repository.save(importedDocument.copy(body = importedText))
+                    document = importedDocument.copy(body = importedText, updatedAt = System.currentTimeMillis())
                     title = importedTitle
                     draft = TextFieldValue(importedText, TextRange(importedText.length))
-                    saved = false
+                    saved = true
                 } else {
                     startupWarning = "خواندن فایل ورودی ممکن نشد."
                 }
@@ -426,6 +427,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                             insertMenuExpanded = false
                                             scope.launch {
                                                 persistSnapshot()
+                                                if (!saved) {
+                                                    startupWarning = "سند فعلی ذخیره نشد؛ برای جلوگیری از ازدست‌رفتن تغییرات، جابه‌جایی لغو شد."
+                                                    return@launch
+                                                }
                                                 val created = repository.createDocument()
                                                 document = created
                                                 title = created.title
@@ -510,6 +515,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
+                                        if (!saved) {
+                                            startupWarning = "سند فعلی ذخیره نشد؛ جابه‌جایی انجام نشد."
+                                            return@launch
+                                        }
                                         val selected = repository.find(item.id) ?: return@launch
                                         document = selected
                                         title = selected.title
@@ -532,6 +541,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 TextButton(onClick = {
                     scope.launch {
                         persistSnapshot()
+                        if (!saved) {
+                            startupWarning = "سند فعلی ذخیره نشد؛ ساخت سند جدید لغو شد."
+                            return@launch
+                        }
                         val created = repository.createDocument()
                         document = created
                         title = created.title
@@ -584,6 +597,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
+                                        if (!saved) {
+                                            startupWarning = "سند فعلی ذخیره نشد؛ جابه‌جایی انجام نشد."
+                                            return@launch
+                                        }
                                         val selected = repository.find(item.id) ?: return@launch
                                         document = selected
                                         title = selected.title
