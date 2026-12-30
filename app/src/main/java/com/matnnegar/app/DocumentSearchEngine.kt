@@ -1,5 +1,7 @@
 package com.matnnegar.app
 
+import com.matnnegar.app.data.DocumentEntity
+
 object DocumentSearchEngine {
     fun search(documents: List<DocumentEntity>, query: String, useRegex: Boolean = false): List<SearchHit> {
         if (query.isBlank()) return emptyList()
