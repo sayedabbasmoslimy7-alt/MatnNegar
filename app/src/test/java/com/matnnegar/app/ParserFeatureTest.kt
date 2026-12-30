@@ -86,4 +86,20 @@ class ParserFeatureTest {
         assertEquals("one", source.substring(contracted.min, contracted.max))
     }
 
+    @Test fun globalSearchSupportsAndOrAndRegexWithSourceOffsets() {
+        val docs = listOf(
+            com.matnnegar.app.data.DocumentEntity("1", "زیست", "سلول و ژنتیک", 1L),
+            com.matnnegar.app.data.DocumentEntity("2", "برنامه", "Kotlin Compose", 2L),
+            com.matnnegar.app.data.DocumentEntity("3", "یادداشت", "سلول گیاهی", 3L)
+        )
+        val andHits = DocumentSearchEngine.search(docs, "سلول ژنتیک")
+        assertEquals(listOf("1"), andHits.map { it.documentId })
+        val orHits = DocumentSearchEngine.search(docs, "ژنتیک OR Compose")
+        assertEquals(setOf("1", "2"), orHits.map { it.documentId }.toSet())
+        val regexHits = DocumentSearchEngine.search(docs, "سلول\\\\s+\\\\w+", true)
+        assertEquals(setOf("1", "3"), regexHits.map { it.documentId }.toSet())
+        assertEquals(0, andHits.single().offset)
+        assertEquals("سلول", andHits.single().query)
+    }
+
 }
