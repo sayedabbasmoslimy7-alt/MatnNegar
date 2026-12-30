@@ -105,7 +105,7 @@ fun StructuredPreview(
                 }
             ) {
                 when (event.kind) {
-                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily) }
+                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily, onJumpToSource) }
                     "message" -> event.message?.let { MessagePreview(it, fontFamily) }
                     "table" -> event.table?.let { TablePreview(it, fontFamily) }
                     "heading" -> event.heading?.let {
@@ -127,12 +127,18 @@ private fun BoxPreview(
     box: ParsedBox,
     collapsedIds: Set<String>,
     onToggleCollapse: (String) -> Unit,
-    fontFamily: FontFamily
+    fontFamily: FontFamily,
+    onJumpToSource: (Int, Int) -> Unit
 ) {
     var expanded by androidx.compose.runtime.remember(box.id, box.id in collapsedIds) {
         androidx.compose.runtime.mutableStateOf(box.id !in collapsedIds)
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable {
+            onJumpToSource(box.startOffset, box.endOffset)
+        },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = fontFamily)
@@ -149,7 +155,7 @@ private fun BoxPreview(
                         if (child.startOffset > cursor) {
                             Text(source.substring(cursor, child.startOffset), fontSize = 15.sp, fontFamily = fontFamily)
                         }
-                        BoxPreview(source, child, collapsedIds, onToggleCollapse, fontFamily)
+                        BoxPreview(source, child, collapsedIds, onToggleCollapse, fontFamily, onJumpToSource)
                         cursor = maxOf(cursor, child.endOffset)
                     }
                     if (cursor < box.contentEndOffset) {
