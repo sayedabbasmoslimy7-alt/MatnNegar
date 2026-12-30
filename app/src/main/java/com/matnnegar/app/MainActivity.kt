@@ -444,9 +444,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 if (undo.isNotEmpty()) {
-                                    redo.add(draft.text)
+                                    redo.add(EditSnapshot(title, draft.text))
                                     val restored = undo.removeAt(undo.lastIndex)
-                                    draft = TextFieldValue(restored, TextRange(restored.length))
+                                    title = restored.title
+                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
                                     editVersion++
                                     saved = false
                                 }
