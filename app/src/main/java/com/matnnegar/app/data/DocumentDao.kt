@@ -23,6 +23,12 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacyIfAbsent(documents: List<DocumentEntity>): List<Long>
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLegacyRevisions(revisions: List<DocumentRevisionEntity>): List<Long>
+
+    @Query("SELECT * FROM document_revisions WHERE documentId = :documentId ORDER BY timestamp DESC LIMIT 50")
+    suspend fun revisions(documentId: String): List<DocumentRevisionEntity>
+
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
 
