@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import com.matnnegar.app.data.BackupManager
 import com.matnnegar.app.data.DocumentEntity
 import com.matnnegar.app.data.DocumentRepository
 import com.matnnegar.app.data.DocumentRevisionEntity
@@ -79,6 +80,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     val context = LocalContext.current
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
     val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
+    val backupManager = remember { BackupManager(repository) }
     val scope = rememberCoroutineScope()
     var document by remember { mutableStateOf<DocumentEntity?>(null) }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
@@ -102,6 +104,41 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             }
         }
     }
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = pendingBackupJson
+        if (uri != null && json != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(json)
+                } ?: error("Unable to open backup destination")
+            }.onFailure {
+                startupWarning = "ساخت فایل پشتیبان انجام نشد."
+            }
+        }
+        pendingBackupJson = null
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    } ?: error("Unable to read backup")
+                    val result = backupManager.restoreMerge(json)
+                    documentList = repository.allDocuments()
+                    startupWarning = "بازیابی ادغامی انجام شد: ${result.documents} سند، ${result.revisions} نسخه و ${result.settings} تنظیم."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    startupWarning = "فایل پشتیبان معتبر نیست یا بازیابی آن انجام نشد؛ داده‌های فعلی حذف نشده‌اند."
+                }
+            }
+        }
+    }
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -110,6 +147,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
     var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
@@ -300,6 +338,23 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         onClick = {
                                             val snippet = "| ستون ۱ | ستون ۲ |\n---\n| سلول ۱ | سلول ۲ |"
                                             insertTemplate(snippet)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("پشتیبان‌گیری همه اسناد (JSON)") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                pendingBackupJson = backupManager.exportJson()
+                                                backupLauncher.launch("MatnNegar-backup.json")
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("بازیابی پشتیبان (ادغام)") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            restoreLauncher.launch(arrayOf("application/json", "text/json", "*/*"))
                                         }
                                     )
                                     DropdownMenuItem(
