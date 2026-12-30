@@ -60,25 +60,40 @@ fun StructuredPreview(
     parsed.dividers.forEach { events += PreviewEvent(it.start, it.end, "divider") }
     parsed.links.forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
 
-    val treeNodes = TextParser.treeRoots(parsed.treeEdges)
     var offset = 0
-    var firstTreeLine = -1
-    var lastTreeEnd = -1
-    val treeLineRanges = mutableListOf<IntRange>()
+    var treeBlockStart = -1
+    var treeBlockEnd = -1
+    val treeBlockEdges = mutableListOf<Pair<String, String>>()
+    val treeLineRegex = Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$")
+    fun flushTreeBlock() {
+        if (treeBlockStart >= 0 && treeBlockEdges.isNotEmpty()) {
+            events += PreviewEvent(
+                treeBlockStart,
+                treeBlockEnd,
+                "tree",
+                treeNodes = TextParser.treeRoots(treeBlockEdges)
+            )
+        }
+        treeBlockStart = -1
+        treeBlockEnd = -1
+        treeBlockEdges.clear()
+    }
     source.split('\n').forEach { line ->
         val end = offset + line.length
-        if (Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$").matches(line) &&
-            events.none { offset < it.end && end > it.start }) {
-            if (firstTreeLine < 0) firstTreeLine = offset
-            lastTreeEnd = end
-            treeLineRanges += offset until end
+        val match = treeLineRegex.matchEntire(line)
+        val isTreeLine = match != null &&
+            events.none { offset < it.end && end > it.start }
+        if (isTreeLine) {
+            if (treeBlockStart < 0) treeBlockStart = offset
+            treeBlockEnd = end
+            treeBlockEdges += match!!.groupValues[1].trim() to match.groupValues[2].trim()
+        } else {
+            flushTreeBlock()
         }
         offset = end + 1
     }
-    if (treeNodes.isNotEmpty() && firstTreeLine >= 0) {
-        events += PreviewEvent(firstTreeLine, lastTreeEnd, "tree", treeNodes = treeNodes)
-    }
-    val blocked = events.map { it.start until it.end } + treeLineRanges
+    flushTreeBlock()
+    val blocked = events.map { it.start until it.end }
     offset = 0
     source.split('\n').forEach { line ->
         val end = offset + line.length
