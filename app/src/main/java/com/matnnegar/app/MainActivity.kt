@@ -395,7 +395,6 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
         }
         draft = value
-        if (value.text != document?.body) scope.launch { persistSnapshot() }
     }
 
     fun recordTitle(value: String) {
@@ -408,7 +407,6 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             saved = false
             fileDirty = true
             document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
-            scope.launch { persistSnapshot() }
         }
     }
 
