@@ -2,19 +2,32 @@ package com.matnnegar.app.data
 
 import android.content.Context
 import androidx.room.Database
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [DocumentEntity::class], version = 1, exportSchema = true)
+@Database(entities = [DocumentEntity::class, DocumentRevisionEntity::class], version = 2, exportSchema = true)
 abstract class MatnDatabase : RoomDatabase() {
     abstract fun documents(): DocumentDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS document_revisions (id TEXT NOT NULL, documentId TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, timestamp INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_document_revisions_documentId_timestamp ON document_revisions(documentId, timestamp)"
+                )
+            }
+        }
+
         @Volatile private var INSTANCE: MatnDatabase? = null
         fun get(context: Context): MatnDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext, MatnDatabase::class.java, "matnnegar.db"
-            ).build().also { INSTANCE = it }
+            ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
         }
     }
 }
