@@ -1353,7 +1353,7 @@ private fun buildBoxParts(
     treeBlocks.forEach { tb ->
         if (tb.start >= start && tb.end <= end) {
             val inChild = box.children.any { tb.start >= it.startOffset && tb.end <= it.endOffset }
-            if (!inChild) events.add(tb.start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
+            if (!inChild) events.add(start to PreviewBlock.TreeBlock(tb.edges, tb.start, tb.end))
         }
     }
     dividers.forEach { d ->
