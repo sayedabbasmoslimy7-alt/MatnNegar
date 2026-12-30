@@ -27,4 +27,9 @@ class DocumentRepository(private val dao: DocumentDao) {
         dao.insertLegacyRevisions(revisions).count { it != -1L }
 
     suspend fun revisions(documentId: String): List<DocumentRevisionEntity> = dao.revisions(documentId)
+
+    suspend fun importLegacySettings(settings: List<AppSettingEntity>): Int =
+        dao.insertLegacySettings(settings).count { it != -1L }
+
+    suspend fun settings(): List<AppSettingEntity> = dao.allSettings()
 }
