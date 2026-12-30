@@ -223,6 +223,13 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     val result = backupManager.restoreMerge(json)
                     documentList = repository.allDocuments()
                     val restoredSettings = repository.settings().associate { it.key to it.value }
+                    document?.id?.let { currentId ->
+                        val collapsedRaw = restoredSettings["settings.collapsed_$currentId"] ?: "[]"
+                        collapsedBoxIds = runCatching {
+                            val values = JSONArray(collapsedRaw)
+                            (0 until values.length()).map { values.getString(it) }.toSet()
+                        }.getOrDefault(emptySet())
+                    }
                     fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull() ?: fontSize
                     fontFamilyName = restoredSettings["settings.font_family"] ?: fontFamilyName
                     lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
