@@ -288,7 +288,7 @@ private fun MatnNegarApp() {
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
-                                    revision.body.take(100).replace("\\n", " "),
+                                    revision.body.take(100).replace("\n", " "),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 TextButton(onClick = {
