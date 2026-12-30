@@ -18,6 +18,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -86,6 +88,7 @@ private fun MatnNegarApp() {
     var showSettings by remember { mutableStateOf(false) }
     var fontSize by remember { mutableStateOf(16f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
+    var darkTheme by remember { mutableStateOf(true) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
 
@@ -103,6 +106,7 @@ private fun MatnNegarApp() {
             val storedSettings = repository.settings().associate { it.key to it.value }
             fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 16f
             lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
+            darkTheme = storedSettings["theme.theme"]?.equals("dark", ignoreCase = true) ?: true
             document = loaded
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
@@ -157,7 +161,7 @@ private fun MatnNegarApp() {
         persistSnapshot()
     }
 
-    MaterialTheme {
+    MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -285,6 +289,10 @@ private fun MatnNegarApp() {
             title = { Text("تنظیمات نمایش") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { darkTheme = true }) { Text("تاریک") }
+                        OutlinedButton(onClick = { darkTheme = false }) { Text("روشن") }
+                    }
                     Text("اندازه قلم: ${fontSize.toInt()}")
                     Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
                     Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
@@ -296,6 +304,7 @@ private fun MatnNegarApp() {
                     scope.launch {
                         repository.saveSetting("settings.font_size", fontSize.toString())
                         repository.saveSetting("settings.line_height", lineSpacing.toString())
+                        repository.saveSetting("theme.theme", if (darkTheme) "dark" else "light")
                     }
                     showSettings = false
                 }) { Text("ذخیره تنظیمات") }
