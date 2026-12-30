@@ -12,7 +12,7 @@ abstract class MatnDatabase : RoomDatabase() {
     abstract fun documents(): DocumentDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL(
                     "CREATE TABLE IF NOT EXISTS document_revisions (id TEXT NOT NULL, documentId TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, timestamp INTEGER NOT NULL, PRIMARY KEY(id))"
@@ -23,7 +23,7 @@ abstract class MatnDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS app_settings (settingKey TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(settingKey))")
             }
