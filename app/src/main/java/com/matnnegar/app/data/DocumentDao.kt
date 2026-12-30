@@ -53,6 +53,9 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacySettings(settings: List<AppSettingEntity>): List<Long>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSetting(setting: AppSettingEntity)
+
     @Query("SELECT * FROM app_settings ORDER BY settingKey")
     suspend fun allSettings(): List<AppSettingEntity>
 
