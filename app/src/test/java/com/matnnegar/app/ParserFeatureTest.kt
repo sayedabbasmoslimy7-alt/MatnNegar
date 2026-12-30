@@ -96,7 +96,7 @@ class ParserFeatureTest {
         assertEquals(listOf("1"), andHits.map { it.documentId })
         val orHits = DocumentSearchEngine.search(docs, "ژنتیک OR Compose")
         assertEquals(setOf("1", "2"), orHits.map { it.documentId }.toSet())
-        val regexHits = DocumentSearchEngine.search(docs, "سلول\\\\s+\\\\w+", true)
+        val regexHits = DocumentSearchEngine.search(docs, "سلول\\s+\\w+", true)
         assertEquals(setOf("1", "3"), regexHits.map { it.documentId }.toSet())
         assertEquals(0, andHits.single().offset)
         assertEquals("سلول", andHits.single().query)
