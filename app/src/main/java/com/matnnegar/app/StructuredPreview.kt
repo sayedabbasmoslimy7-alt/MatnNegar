@@ -10,6 +10,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -88,9 +90,7 @@ fun StructuredPreview(source: String) {
                     Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level))
                 }
                 "divider" -> HorizontalDivider()
-                "link" -> event.link?.let {
-                    Text("🌐  " + it.displayText, color = MaterialTheme.colorScheme.primary)
-                }
+                "link" -> event.link?.let { LinkPreview(it) }
                 "tree" -> TreePreview(event.treeNodes.orEmpty())
                 else -> Text(event.text, fontSize = 16.sp)
             }
@@ -100,25 +100,42 @@ fun StructuredPreview(source: String) {
 
 @Composable
 private fun BoxPreview(source: String, box: ParsedBox) {
+    var expanded by androidx.compose.runtime.remember(box.id) { androidx.compose.runtime.mutableStateOf(true) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!box.title.isNullOrBlank()) Text(box.title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            if (box.isCode) {
-                Text(colorizeCode(box.rawBody, Languages.lookup(box.language)), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-            } else {
-                var cursor = box.titleEndOffset
-                box.children.sortedBy { it.startOffset }.forEach { child ->
-                    if (child.startOffset > cursor) {
-                        Text(source.substring(cursor, child.startOffset), fontSize = 15.sp)
-                    }
-                    BoxPreview(source, child)
-                    cursor = maxOf(cursor, child.endOffset)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "جمع‌کردن" else "بازکردن")
                 }
-                if (cursor < box.contentEndOffset) {
-                    Text(source.substring(cursor, box.contentEndOffset), fontSize = 15.sp)
+            }
+            if (expanded) {
+                if (box.isCode) {
+                    Text(colorizeCode(box.rawBody, Languages.lookup(box.language)), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                } else {
+                    var cursor = box.titleEndOffset
+                    box.children.sortedBy { it.startOffset }.forEach { child ->
+                        if (child.startOffset > cursor) {
+                            Text(source.substring(cursor, child.startOffset), fontSize = 15.sp)
+                        }
+                        BoxPreview(source, child)
+                        cursor = maxOf(cursor, child.endOffset)
+                    }
+                    if (cursor < box.contentEndOffset) {
+                        Text(source.substring(cursor, box.contentEndOffset), fontSize = 15.sp)
+                    }
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun LinkPreview(link: ParsedLink) {
+    val uriHandler = LocalUriHandler.current
+    TextButton(onClick = { runCatching { uriHandler.openUri(link.url) } }) {
+        Text("🌐  ${link.displayText}", color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -178,6 +195,7 @@ private fun TablePreview(table: ParsedTable) {
 @Composable
 private fun TreePreview(nodes: List<TreeNode>) {
     val clipboard = LocalClipboardManager.current
+    var compactMode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val treeText = buildString {
         fun appendNode(node: TreeNode, prefix: String, last: Boolean) {
             append(prefix)
@@ -196,9 +214,26 @@ private fun TreePreview(nodes: List<TreeNode>) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("ساختار درختی", fontWeight = FontWeight.Bold)
-                    Button(onClick = { clipboard.setText(AnnotatedString(treeText)) }) { Text("کپی") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { compactMode = !compactMode }) {
+                            Text(if (compactMode) "نمای درختی" else "نمای فشرده")
+                        }
+                        Button(onClick = { clipboard.setText(AnnotatedString(treeText)) }) { Text("کپی") }
+                    }
                 }
-                Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                if (compactMode) {
+                    val paths = buildList {
+                        fun collect(node: TreeNode, prefix: String) {
+                            val path = if (prefix.isEmpty()) node.name else "$prefix / ${node.name}"
+                            add(path)
+                            node.children.forEach { collect(it, path) }
+                        }
+                        nodes.forEach { collect(it, "") }
+                    }
+                    Text(paths.joinToString("\\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                } else {
+                    Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                }
             }
         }
     }
