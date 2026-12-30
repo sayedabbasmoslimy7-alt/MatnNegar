@@ -353,6 +353,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 if (saveIsCurrent) {
                     undo.clear()
                     redo.clear()
+                } else {
+                    scope.launch {
+                        delay(500)
+                        persistSnapshot()
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
