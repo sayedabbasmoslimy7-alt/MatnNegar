@@ -41,8 +41,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.matnnegar.app.data.DocumentEntity
 import com.matnnegar.app.data.DocumentRepository
 import com.matnnegar.app.data.MatnDatabase
-import com.matnnegar.app.parser.DocumentBlock
-import com.matnnegar.app.parser.DocumentParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,14 +139,7 @@ private fun MatnNegarApp() {
                         )
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DocumentParser.parse(draft).forEach { block ->
-                                when (block) {
-                                    is DocumentBlock.Heading -> Text(block.text, fontSize = (24 - block.level * 2).sp, fontWeight = FontWeight.Bold)
-                                    is DocumentBlock.TreeEdge -> Text("├─ " + block.parent + " ← " + block.child, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                                    is DocumentBlock.Divider -> androidx.compose.material3.HorizontalDivider()
-                                    is DocumentBlock.Paragraph -> Text(block.text, fontSize = 16.sp)
-                                }
-                            }
+                            StructuredPreview(draft)
                         }
                     }
                 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,13 +76,13 @@ fun StructuredPreview(source: String) {
                 }
                 "divider" -> HorizontalDivider()
                 "link" -> event.link?.let {
-                    Text("🌐  \${it.displayText}", color = MaterialTheme.colorScheme.primary)
+                    Text("🌐  " + it.displayText, color = MaterialTheme.colorScheme.primary)
                 }
                 "tree" -> {
                     val parts = event.text.split('\u0000')
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Text("├─ \${parts.getOrElse(0) { "" }}  →  \${parts.getOrElse(1) { "" }}", Modifier.padding(10.dp), fontFamily = FontFamily.Monospace)
+                            Text("├─ " + parts.getOrElse(0) { "" } + "  →  " + parts.getOrElse(1) { "" }, Modifier.padding(10.dp), fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
