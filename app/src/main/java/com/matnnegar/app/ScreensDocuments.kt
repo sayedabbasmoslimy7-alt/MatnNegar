@@ -878,9 +878,6 @@ private fun EditorTab(
     chromeCollapsed: Boolean
 ) {
     var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val latestBody by rememberUpdatedState(body)
-    val latestOnBody by rememberUpdatedState(onBody)
-    val latestTextLayout by rememberUpdatedState(editorTextLayout)
     val editorVisualTransformation = remember(codeRanges, showLineNumbers, imeVisible) {
         SyntaxLtrTransformation(
             codeRanges = codeRanges,
@@ -891,7 +888,6 @@ private fun EditorTab(
     val editorOffsetMapping = remember(body.text, editorVisualTransformation) {
         editorVisualTransformation.filter(AnnotatedString(body.text)).offsetMapping
     }
-    val latestOffsetMapping by rememberUpdatedState(editorOffsetMapping)
 
     Column(
         Modifier
@@ -982,122 +978,14 @@ private fun EditorTab(
                 .weight(1f)
                 .fillMaxWidth()
                 .imePadding()
-                .pointerInput(body.text, editorVisualTransformation) {
-                    var tapCount = 0
-                    var lastTapTime = 0L
-                    var lastTapPosition = Offset.Zero
-                    var lastTapOffset = 0
-                    awaitEachGesture {
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial
-                        )
-                        val nowAtDown = SystemClock.uptimeMillis()
-                        val isSecondTapCandidate =
-                            tapCount == 1 &&
-                            nowAtDown - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
-                            (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
-                        val anchorWord = if (isSecondTapCandidate) {
-                            wordRangeAt(latestBody.text, lastTapOffset)
-                        } else null
-                        var dragSelectionActive = false
-                        var movedBeyondSlop = false
-                        var released = false
-                        var releasePosition = down.position
-                        var releaseChange: PointerInputChange? = null
-
-                        while (!released) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val distance = (change.position - down.position).getDistance()
-                            if (distance > viewConfiguration.touchSlop) {
-                                movedBeyondSlop = true
-                                if (anchorWord != null) dragSelectionActive = true
-                            }
-                            if (dragSelectionActive) {
-                                val text = latestBody.text
-                                val layout = latestTextLayout
-                                if (layout != null && text.isNotEmpty()) {
-                                    val transformed = layout.getOffsetForPosition(change.position)
-                                    val offset = latestOffsetMapping.transformedToOriginal(
-                                        transformed
-                                    ).coerceIn(0, text.length)
-                                    val anchor = if (offset < lastTapOffset) {
-                                        anchorWord!!.end
-                                    } else {
-                                        anchorWord!!.start
-                                    }
-                                    val targetWord = wordRangeAt(text, offset)
-                                    val target = if (offset < lastTapOffset) {
-                                        targetWord.start
-                                    } else {
-                                        targetWord.end
-                                    }
-                                    latestOnBody(
-                                        latestBody.copy(
-                                            selection = TextRange(
-                                                minOf(anchor, target),
-                                                maxOf(anchor, target)
-                                            )
-                                        )
-                                    )
-                                }
-                                change.consume()
-                            }
-                            if (change.changedToUpIgnoreConsumed()) {
-                                releasePosition = change.position
-                                releaseChange = change
-                                released = true
-                            }
-                        }
-
-                        if (dragSelectionActive) {
-                            tapCount = 0
-                        } else if (!movedBeyondSlop && released) {
-                            val now = SystemClock.uptimeMillis()
-                            val closeToPrevious =
-                                (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
-                            tapCount = if (
-                                now - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
-                                closeToPrevious
-                            ) tapCount + 1 else 1
-                            val layout = latestTextLayout
-                            val offset = if (layout != null) {
-                                latestOffsetMapping.transformedToOriginal(
-                                    layout.getOffsetForPosition(releasePosition)
-                                ).coerceIn(0, latestBody.text.length)
-                            } else latestBody.selection.start.coerceIn(0, latestBody.text.length)
-                            lastTapTime = now
-                            lastTapPosition = down.position
-                            lastTapOffset = offset
-                            when (tapCount) {
-                                3 -> {
-                                    releaseChange?.consume()
-                                    val text = latestBody.text
-                                    val lineStart = text.lastIndexOf('\\n', offset - 1) + 1
-                                    val nextBreak = text.indexOf('\\n', offset)
-                                    val lineEnd = if (nextBreak >= 0) nextBreak else text.length
-                                    latestOnBody(
-                                        latestBody.copy(
-                                            selection = TextRange(lineStart, lineEnd)
-                                        )
-                                    )
-                                }
-                                4 -> {
-                                    releaseChange?.consume()
-                                    latestOnBody(
-                                        latestBody.copy(
-                                            selection = TextRange(0, latestBody.text.length)
-                                        )
-                                    )
-                                    tapCount = 0
-                                }
-                            }
-                        } else {
-                            tapCount = 0
-                        }
-                    }
-                },
+                .then(
+                    rememberMultiStageTextSelectionModifier(
+                        body = body,
+                        onBody = onBody,
+                        textLayout = editorTextLayout,
+                        offsetMapping = editorOffsetMapping
+                    )
+                ),
             onTextLayout = { editorTextLayout = it },
             visualTransformation = editorVisualTransformation,
             textStyle = LocalTextStyle.current.copy(
@@ -1106,6 +994,136 @@ private fun EditorTab(
                 lineHeight = (fontSize * lineHeight).sp
             )
         )
+    }
+}
+
+@Composable
+private fun rememberMultiStageTextSelectionModifier(
+    body: TextFieldValue,
+    onBody: (TextFieldValue) -> Unit,
+    textLayout: TextLayoutResult?,
+    offsetMapping: OffsetMapping
+): Modifier {
+    val latestBody by rememberUpdatedState(body)
+    val latestOnBody by rememberUpdatedState(onBody)
+    val latestTextLayout by rememberUpdatedState(textLayout)
+    val latestOffsetMapping by rememberUpdatedState(offsetMapping)
+
+    return Modifier.pointerInput(body.text) {
+        var tapCount = 0
+        var lastTapTime = 0L
+        var lastTapPosition = Offset.Zero
+        var lastTapOffset = 0
+        awaitEachGesture {
+            val down = awaitFirstDown(
+                requireUnconsumed = false,
+                pass = PointerEventPass.Initial
+            )
+            val nowAtDown = SystemClock.uptimeMillis()
+            val isSecondTapCandidate =
+                tapCount == 1 &&
+                nowAtDown - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+            val anchorWord = if (isSecondTapCandidate) {
+                wordRangeAt(latestBody.text, lastTapOffset)
+            } else null
+            var dragSelectionActive = false
+            var movedBeyondSlop = false
+            var released = false
+            var releasePosition = down.position
+            var releaseChange: PointerInputChange? = null
+
+            while (!released) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val distance = (change.position - down.position).getDistance()
+                if (distance > viewConfiguration.touchSlop) {
+                    movedBeyondSlop = true
+                    if (anchorWord != null) dragSelectionActive = true
+                }
+                if (dragSelectionActive) {
+                    val text = latestBody.text
+                    val layout = latestTextLayout
+                    if (layout != null && text.isNotEmpty()) {
+                        val transformed = layout.getOffsetForPosition(change.position)
+                        val offset = latestOffsetMapping.transformedToOriginal(
+                            transformed
+                        ).coerceIn(0, text.length)
+                        val anchor = if (offset < lastTapOffset) {
+                            anchorWord!!.end
+                        } else {
+                            anchorWord!!.start
+                        }
+                        val targetWord = wordRangeAt(text, offset)
+                        val target = if (offset < lastTapOffset) {
+                            targetWord.start
+                        } else {
+                            targetWord.end
+                        }
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(
+                                    minOf(anchor, target),
+                                    maxOf(anchor, target)
+                                )
+                            )
+                        )
+                    }
+                    change.consume()
+                }
+                if (change.changedToUpIgnoreConsumed()) {
+                    releasePosition = change.position
+                    releaseChange = change
+                    released = true
+                }
+            }
+
+            if (dragSelectionActive) {
+                tapCount = 0
+            } else if (!movedBeyondSlop && released) {
+                val now = SystemClock.uptimeMillis()
+                val closeToPrevious =
+                    (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+                tapCount = if (
+                    now - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                    closeToPrevious
+                ) tapCount + 1 else 1
+                val layout = latestTextLayout
+                val offset = if (layout != null) {
+                    latestOffsetMapping.transformedToOriginal(
+                        layout.getOffsetForPosition(releasePosition)
+                    ).coerceIn(0, latestBody.text.length)
+                } else latestBody.selection.start.coerceIn(0, latestBody.text.length)
+                lastTapTime = now
+                lastTapPosition = down.position
+                lastTapOffset = offset
+                when (tapCount) {
+                    3 -> {
+                        releaseChange?.consume()
+                        val text = latestBody.text
+                        val lineStart = text.lastIndexOf('\\n', offset - 1) + 1
+                        val nextBreak = text.indexOf('\\n', offset)
+                        val lineEnd = if (nextBreak >= 0) nextBreak else text.length
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(lineStart, lineEnd)
+                            )
+                        )
+                    }
+                    4 -> {
+                        releaseChange?.consume()
+                        latestOnBody(
+                            latestBody.copy(
+                                selection = TextRange(0, latestBody.text.length)
+                            )
+                        )
+                        tapCount = 0
+                    }
+                }
+            } else {
+                tapCount = 0
+            }
+        }
     }
 }
 
