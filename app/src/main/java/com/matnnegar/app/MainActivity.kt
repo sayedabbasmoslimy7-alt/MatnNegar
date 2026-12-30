@@ -131,7 +131,8 @@ private fun MatnNegarApp() {
                                     undo.add(draft)
                                     if (undo.size > 100) undo.removeAt(0)
                                     redo.clear()
-                                    draft = value\n                                    saved = false
+                                    draft = value
+                                    saved = false
                                 }
                             },
                             modifier = Modifier.weight(1f).fillMaxWidth(),
