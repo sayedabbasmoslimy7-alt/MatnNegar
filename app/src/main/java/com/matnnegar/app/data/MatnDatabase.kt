@@ -25,7 +25,7 @@ abstract class MatnDatabase : RoomDatabase() {
 
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL("CREATE TABLE IF NOT EXISTS app_settings (`key` TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(`key`))")
+                database.execSQL("CREATE TABLE IF NOT EXISTS app_settings (settingKey TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(settingKey))")
             }
         }
 
