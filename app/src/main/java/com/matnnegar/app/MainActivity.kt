@@ -149,6 +149,14 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     } ?: error("Unable to read backup")
                     val result = backupManager.restoreMerge(json)
                     documentList = repository.allDocuments()
+                    val restoredSettings = repository.settings().associate { it.key to it.value }
+                    fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull() ?: fontSize
+                    lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
+                    val restoredTheme = restoredSettings["theme.theme"]
+                    if (restoredTheme != null) {
+                        blueNight = restoredTheme.equals("blue-night", ignoreCase = true)
+                        darkTheme = !restoredTheme.equals("light", ignoreCase = true)
+                    }
                     startupWarning = "بازیابی ادغامی انجام شد: ${result.documents} سند، ${result.revisions} نسخه و ${result.settings} تنظیم."
                 } catch (error: CancellationException) {
                     throw error
