@@ -12,6 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.matnnegar.app.data.BackupManager
@@ -737,16 +741,35 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         } else {
                             TextButton(onClick = { focusMode = false }) { Text("خروج از حالت تمرکز") }
                         }
-                        TextField(
-                            value = draft,
-                            onValueChange = ::recordEdit,
-                            enabled = document != null,
-                            modifier = Modifier.weight(1f).fillMaxWidth().then(selectionModifier),
-                            onTextLayout = { editorTextLayout = it },
-                            textStyle = TextStyle(fontFamily = editorFontFamily, fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
-                            visualTransformation = editorTransformation,
-                            label = { Text("متن سند") }
-                        )
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("متن سند", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                BasicTextField(
+                                    value = draft,
+                                    onValueChange = ::recordEdit,
+                                    enabled = document != null,
+                                    modifier = Modifier.weight(1f).fillMaxWidth().then(selectionModifier),
+                                    onTextLayout = { editorTextLayout = it },
+                                    textStyle = TextStyle(
+                                        fontFamily = editorFontFamily,
+                                        fontSize = fontSize.sp,
+                                        lineHeight = (fontSize * lineSpacing).sp,
+                                        textAlign = TextAlign.Start,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    visualTransformation = editorTransformation,
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                        }
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             StructuredPreview(
@@ -965,14 +988,14 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             confirmButton = {
                 TextButton(onClick = {
                     val requested = lineNumberInput.toIntOrNull()
-                    val lineCount = if (draft.text.isEmpty()) 1 else draft.text.count { it == '\\n' } + 1
+                    val lineCount = if (draft.text.isEmpty()) 1 else draft.text.count { it == '\n' } + 1
                     if (requested == null || requested !in 1..lineCount) {
                         startupWarning = "شماره خط معتبر نیست."
                     } else {
                         var offset = 0
                         var currentLine = 1
                         while (currentLine < requested && offset < draft.text.length) {
-                            if (draft.text[offset] == '\\n') currentLine++
+                            if (draft.text[offset] == '\n') currentLine++
                             offset++
                         }
                         draft = draft.copy(selection = TextRange(offset))
