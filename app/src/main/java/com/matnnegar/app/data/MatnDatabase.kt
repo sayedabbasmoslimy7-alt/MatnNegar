@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [DocumentEntity::class, DocumentRevisionEntity::class], version = 2, exportSchema = true)
+@Database(entities = [DocumentEntity::class, DocumentRevisionEntity::class, AppSettingEntity::class], version = 3, exportSchema = true)
 abstract class MatnDatabase : RoomDatabase() {
     abstract fun documents(): DocumentDao
 
@@ -23,11 +23,17 @@ abstract class MatnDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS app_settings (`key` TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(`key`))")
+            }
+        }
+
         @Volatile private var INSTANCE: MatnDatabase? = null
         fun get(context: Context): MatnDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext, MatnDatabase::class.java, "matnnegar.db"
-            ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
         }
     }
 }
