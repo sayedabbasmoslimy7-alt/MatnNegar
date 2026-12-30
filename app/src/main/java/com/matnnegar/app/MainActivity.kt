@@ -149,7 +149,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     val editorCodeRanges = remember(parsedDocument) {
         parsedDocument.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
     }
-    val lineCount = if (draft.text.isEmpty()) 0 else draft.text.count { it == '\\n' } + 1
+    val lineCount = if (draft.text.isEmpty()) 0 else draft.text.count { it == '\n' } + 1
     val maxBoxDepth = parsedDocument.allBoxes.maxOfOrNull { it.depth + 1 } ?: 0
     val editorTransformation = remember(editorCodeRanges, showLineNumbers) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
