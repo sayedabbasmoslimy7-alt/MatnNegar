@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -144,9 +145,12 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showLineNumbers by remember { mutableStateOf(false) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
-    val editorCodeRanges = remember(draft.text) {
-        TextParser.parse(draft.text).allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
+    val parsedDocument = remember(draft.text) { TextParser.parse(draft.text) }
+    val editorCodeRanges = remember(parsedDocument) {
+        parsedDocument.allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
     }
+    val lineCount = if (draft.text.isEmpty()) 0 else draft.text.count { it == '\\n' } + 1
+    val maxBoxDepth = parsedDocument.allBoxes.maxOfOrNull { it.depth + 1 } ?: 0
     val editorTransformation = remember(editorCodeRanges, showLineNumbers) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
     }
@@ -752,6 +756,23 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             ) { start, end ->
                                 draft = draft.copy(selection = TextRange(start, end))
                                 selectedPage = 0
+                            }
+                        }
+                    }
+                    if (!focusMode) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("خط: $lineCount", style = MaterialTheme.typography.labelSmall)
+                            Text("کاراکتر: ${draft.text.length}", style = MaterialTheme.typography.labelSmall)
+                            Text("جعبه: ${parsedDocument.allBoxes.size}", style = MaterialTheme.typography.labelSmall)
+                            Text("عمق: $maxBoxDepth", style = MaterialTheme.typography.labelSmall)
+                            Text("جدول: ${parsedDocument.tables.size}", style = MaterialTheme.typography.labelSmall)
+                            Text("پیوند: ${parsedDocument.links.size}", style = MaterialTheme.typography.labelSmall)
+                            Text("پیام: ${parsedDocument.messages.size}", style = MaterialTheme.typography.labelSmall)
+                            if (parsedDocument.errors.isNotEmpty()) {
+                                Text("خطا: ${parsedDocument.errors.size}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
