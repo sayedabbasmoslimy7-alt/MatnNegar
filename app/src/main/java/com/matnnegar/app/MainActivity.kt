@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -131,6 +132,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     }
     val editorTransformation = remember(editorCodeRanges, showLineNumbers) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
+    }
+    var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val editorOffsetMapping = remember(draft.text, editorTransformation) {
+        editorTransformation.filter(AnnotatedString(draft.text)).offsetMapping
     }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -317,6 +322,13 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             (0 until array.length()).map { array.getString(it) }.toSet()
         }.getOrDefault(emptySet())
     }
+
+    val selectionModifier = rememberMultiStageTextSelectionModifier(
+        body = draft,
+        onBody = ::recordEdit,
+        textLayout = editorTextLayout,
+        offsetMapping = editorOffsetMapping
+    )
 
     LaunchedEffect(draft.text, title, document?.id) {
         if (document == null) return@LaunchedEffect
@@ -653,7 +665,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             value = draft,
                             onValueChange = ::recordEdit,
                             enabled = document != null,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.weight(1f).fillMaxWidth().then(selectionModifier),
+                            onTextLayout = { editorTextLayout = it },
                             textStyle = TextStyle(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
                             visualTransformation = editorTransformation,
                             label = { Text("متن سند") }
