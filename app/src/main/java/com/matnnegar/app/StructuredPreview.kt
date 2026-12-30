@@ -120,7 +120,7 @@ fun StructuredPreview(
                 when (event.kind) {
                     "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily, onJumpToSource) }
                     "message" -> event.message?.let { MessagePreview(it, fontFamily) }
-                    "table" -> event.table?.let { TablePreview(it, fontFamily) }
+                    "table" -> event.table?.let { TablePreview(it, fontFamily, onJumpToSource) }
                     "heading" -> event.heading?.let {
                         Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level), fontFamily = fontFamily)
                     }
@@ -213,7 +213,11 @@ private fun MessagePreview(message: ParsedMessage, fontFamily: FontFamily) {
 }
 
 @Composable
-private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
+private fun TablePreview(
+    table: ParsedTable,
+    fontFamily: FontFamily,
+    onJumpToSource: (Int, Int) -> Unit
+) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
     val naturalLengths = (0 until columnCount).map { index ->
@@ -235,7 +239,9 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                 val w = resolvedWeights.getOrElse(index) { 1f }
                 Text(
                     cell.text,
-                    modifier = Modifier.weight(w).padding(8.dp),
+                    modifier = Modifier.weight(w).padding(8.dp).clickable {
+                        onJumpToSource(cell.start, cell.end)
+                    },
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     fontFamily = fontFamily
@@ -251,7 +257,9 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                     val w = resolvedWeights.getOrElse(index) { 1f }
                     Text(
                         cell?.text.orEmpty(),
-                        modifier = Modifier.weight(w).padding(8.dp),
+                        modifier = Modifier.weight(w).padding(8.dp).clickable {
+                            cell?.let { onJumpToSource(it.start, it.end) }
+                        },
                         fontSize = 14.sp,
                         fontFamily = fontFamily
                     )
