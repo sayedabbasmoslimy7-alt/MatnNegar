@@ -879,8 +879,7 @@ private fun EditorTab(
                 }
             }
             Spacer(Modifier.weight(1f))
-            {
-                Box {
+            Box {
                     IconButton(onClick = { onAddMenuOpen(true) }) {
                         Icon(Icons.Default.Add, "درج")
                     }
@@ -925,7 +924,6 @@ private fun EditorTab(
                             onClick = { onAddMenuOpen(false); onInsert("# عنوان\n") }
                         )
                     }
-                }
             }
             TextButton(onClick = onToggleFocusMode) {
                 Icon(if (focusMode) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, Modifier.size(18.dp))
@@ -936,7 +934,7 @@ private fun EditorTab(
         OutlinedTextField(
             value = body,
             onValueChange = onBody,
-            label = { if (!focusMode) Text("متن") else null },
+            label = { if (!focusMode && !imeVisible) Text("متن") else null },
             modifier = Modifier.fillMaxSize(),
             visualTransformation = SyntaxLtrTransformation(
                 codeRanges = codeRanges,
