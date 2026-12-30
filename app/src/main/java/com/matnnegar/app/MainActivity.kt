@@ -145,6 +145,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showFindReplace by remember { mutableStateOf(false) }
     var showUserMessages by remember { mutableStateOf(false) }
     var focusMode by remember { mutableStateOf(false) }
+    var previewFilter by remember { mutableStateOf("") }
     var showGoToLine by remember { mutableStateOf(false) }
     var lineNumberInput by remember { mutableStateOf("") }
     var showDiff by remember { mutableStateOf(false) }
@@ -792,14 +793,24 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         }
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextField(
+                                value = previewFilter,
+                                onValueChange = { previewFilter = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("جست‌وجو و فیلتر بلوک‌های پیش‌نمایش") }
+                            )
                             StructuredPreview(
-                                draft.text,
-                                collapsedBoxIds,
-                                ::toggleBoxCollapse
-                            ) { start, end ->
-                                draft = draft.copy(selection = TextRange(start, end))
-                                selectedPage = 0
-                            }
+                                source = draft.text,
+                                collapsedIds = collapsedBoxIds,
+                                onToggleCollapse = ::toggleBoxCollapse,
+                                onJumpToSource = { start, end ->
+                                    draft = draft.copy(selection = TextRange(start, end))
+                                    selectedPage = 0
+                                },
+                                filterText = previewFilter,
+                                fontFamily = editorFontFamily
+                            )
                         }
                     }
                     if (!focusMode) {
