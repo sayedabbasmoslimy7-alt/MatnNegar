@@ -426,9 +426,6 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
                 val saveIsCurrent = editVersion == versionAtSave
                 saved = saveIsCurrent
-                if (saveIsCurrent && fileDirty) {
-                    repository.saveSetting("document.file_dirty.${current.id}", "true")
-                }
                 if (!saveIsCurrent) {
                     scope.launch {
                         delay(500)
