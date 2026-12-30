@@ -60,10 +60,16 @@ object TableParser {
             val bodyStart = j + 1
             var k = bodyStart
             val bodyRows = mutableListOf<ParsedTableRow>()
-            while (k < lines.size && isTableRow(lines[k])) {
-                val cells = parseCells(lines[k], lineStarts[k])
-                bodyRows.add(ParsedTableRow(cells, lineStarts[k], lineStarts[k] + lines[k].length))
-                k++
+            while (k < lines.size) {
+                if (isTableRow(lines[k])) {
+                    val cells = parseCells(lines[k], lineStarts[k])
+                    bodyRows.add(ParsedTableRow(cells, lineStarts[k], lineStarts[k] + lines[k].length))
+                    k++
+                } else if (lines[k].isBlank() && (k + 1) < lines.size && isTableRow(lines[k + 1])) {
+                    k++
+                } else {
+                    break
+                }
             }
             if (bodyRows.isEmpty()) { i++; continue }
             val rawHeaderCells = parseCells(lines[headerLineIdx], lineStarts[headerLineIdx])
