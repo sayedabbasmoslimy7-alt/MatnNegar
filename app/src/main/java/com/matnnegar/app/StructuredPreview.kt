@@ -232,9 +232,9 @@ private fun TablePreview(
     val textMeasurer = rememberTextMeasurer()
     val measureStyle = TextStyle(fontFamily = fontFamily, fontSize = 14.sp)
     val naturalLengths = (0 until columnCount).map { index ->
-        val candidates = buildList {
-            table.header.getOrNull(index)?.text?.let(::add)
-            table.rows.forEach { row -> row.cells.getOrNull(index)?.text?.let(::add) }
+        val candidates = buildList<String> {
+            table.header.getOrNull(index)?.text?.let { add(it) }
+            table.rows.forEach { row -> row.cells.getOrNull(index)?.text?.let { add(it) } }
         }
         candidates.maxOfOrNull { text ->
             textMeasurer.measure(AnnotatedString(text), style = measureStyle).size.width.toFloat()
