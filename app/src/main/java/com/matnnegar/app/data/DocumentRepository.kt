@@ -19,7 +19,7 @@ class DocumentRepository(private val dao: DocumentDao) {
      * revision. The external source file is never touched by this operation.
      */
     suspend fun persistWorkingCopy(document: DocumentEntity) {
-        dao.upsert(document.copy(updatedAt = System.currentTimeMillis()))
+        dao.persistWorkingCopy(document)
     }
 
     suspend fun save(document: DocumentEntity) {
