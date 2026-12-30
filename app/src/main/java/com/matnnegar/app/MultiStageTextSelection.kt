@@ -1,8 +1,6 @@
 package com.matnnegar.app
 
 import android.os.SystemClock
-import java.text.BreakIterator
-import java.util.Locale
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Offset
@@ -110,6 +108,11 @@ fun rememberMultiStageTextSelectionModifier(
                 lastTapOffset = offset
 
                 when (tapCount) {
+                    2 -> {
+                        releaseChange?.consume()
+                        val word = wordRangeAt(latestBody.text, offset)
+                        latestOnBody(latestBody.copy(selection = word))
+                    }
                     3 -> {
                         releaseChange?.consume()
                         val text = latestBody.text
@@ -131,15 +134,5 @@ fun rememberMultiStageTextSelectionModifier(
     }
 }
 
-private fun wordRangeAt(text: String, offset: Int): TextRange {
-    if (text.isEmpty()) return TextRange.Zero
-    val probe = offset.coerceIn(0, text.length - 1)
-    val iterator = BreakIterator.getWordInstance(Locale.ROOT)
-    iterator.setText(text)
-    var start = iterator.preceding((probe + 1).coerceAtMost(text.length))
-    if (start == BreakIterator.DONE) start = 0
-    var end = iterator.following(probe)
-    if (end == BreakIterator.DONE) end = text.length
-    if (start >= end) return TextRange(probe, (probe + 1).coerceAtMost(text.length))
-    return TextRange(start, end)
-}
+private fun wordRangeAt(text: String, offset: Int): TextRange =
+    SelectionEngine.selectWord(text, offset)

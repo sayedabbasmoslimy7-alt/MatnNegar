@@ -225,7 +225,10 @@ object TextParser {
             if (inCode(start, codeRanges)) continue
             val display = m.groupValues[1]
             val url = m.groupValues[2]
-            if (!url.startsWith("http://") && !url.startsWith("https://")) continue
+            if (!url.startsWith("http://", true) &&
+                !url.startsWith("https://", true) &&
+                !url.startsWith("mailto:", true)
+            ) continue
             val keyword = m.value.substringBefore('[')
             result.add(ParsedLink(
                 start = start,

@@ -48,6 +48,11 @@ class ParserFeatureTest {
         assertEquals(40, cells[1].end)
     }
 
+    @Test fun parsesSafeMailtoLinks() {
+        val parsed = TextParser.parse("پیوند[تماس](mailto:hello@example.com)")
+        assertEquals("mailto:hello@example.com", parsed.links.single().url)
+    }
+
     @Test fun codeBoxesDoNotParseTreeSyntaxInsideCode() {
         val source = "\"\"\"[python]\nA --> B\n\"\"\"\nA --> C"
         val parsed = TextParser.parse(source)

@@ -30,6 +30,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -62,6 +72,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -179,7 +190,19 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
     }
     val editorFontFamily = remember(fontFamilyName) {
-        FontFamily(Typeface.create(fontFamilyName, Typeface.NORMAL))
+        fun installedOrFallback(name: String, fallback: FontFamily): FontFamily {
+            val requested = Typeface.create(name, Typeface.NORMAL)
+            return if (requested == Typeface.DEFAULT) fallback else FontFamily(requested)
+        }
+        when (fontFamilyName) {
+            "Vazirmatn" -> FontFamily(Font(R.font.vazirmatn_regular))
+            "B Lotus" -> installedOrFallback("B Lotus", FontFamily.Serif)
+            "Sahel" -> installedOrFallback("Sahel", FontFamily.SansSerif)
+            "Noto Naskh Arabic" -> installedOrFallback("Noto Naskh Arabic", FontFamily.Serif)
+            "Monospace" -> FontFamily.Monospace
+            "Sans Serif" -> FontFamily.SansSerif
+            else -> FontFamily.Serif
+        }
     }
     var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val editorOffsetMapping = remember(draft.text, editorTransformation) {
@@ -230,9 +253,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             (0 until values.length()).map { values.getString(it) }.toSet()
                         }.getOrDefault(emptySet())
                     }
-                    fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull() ?: fontSize
+                    fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull()?.coerceIn(12f, 20f) ?: fontSize
                     fontFamilyName = restoredSettings["settings.font_family"] ?: fontFamilyName
-                    lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
+                    lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull()?.coerceIn(1.2f, 2.0f) ?: lineSpacing
                     val restoredTheme = restoredSettings["theme.theme"]
                     if (restoredTheme != null) {
                         blueNight = restoredTheme.equals("blue-night", ignoreCase = true) || restoredTheme.equals("blue_night", ignoreCase = true)
@@ -272,9 +295,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         try {
             val loaded = repository.loadOrCreate()
             val storedSettings = repository.settings().associate { it.key to it.value }
-            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
+            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull()?.coerceIn(12f, 20f) ?: 14f
             fontFamilyName = storedSettings["settings.font_family"] ?: "B Lotus"
-            lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
+            lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull()?.coerceIn(1.2f, 2.0f) ?: 1.4f
             val savedTheme = storedSettings["theme.theme"] ?: "dark"
             blueNight = savedTheme.equals("blue-night", ignoreCase = true) || savedTheme.equals("blue_night", ignoreCase = true)
             systemTheme = savedTheme.equals("system", ignoreCase = true)
@@ -358,10 +381,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
                 val saveIsCurrent = editVersion == versionAtSave
                 saved = saveIsCurrent
-                if (saveIsCurrent) {
-                    undo.clear()
-                    redo.clear()
-                } else {
+                if (!saveIsCurrent) {
                     scope.launch {
                         delay(500)
                         persistSnapshot()
@@ -456,15 +476,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!focusMode) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("حالت تمرکز", fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { focusMode = false }) { Text("خروج") }
+                    if (focusMode) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { focusMode = false }) { Text("خروج از حالت تمرکز") }
                         }
                     }
                     startupWarning?.let { warning ->
@@ -473,45 +487,63 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     if (!focusMode) {
                         TextField(value = title, onValueChange = ::recordTitle, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
                         TabRow(selectedTabIndex = selectedPage) {
-                            Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
-                            Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
+                            Tab(
+                                selectedPage == 0,
+                                onClick = { selectedPage = 0 },
+                                icon = { Icon(Icons.Filled.Edit, contentDescription = "ویرایشگر") }
+                            )
+                            Tab(
+                                selectedPage == 1,
+                                onClick = { selectedPage = 1 },
+                                icon = { Icon(Icons.Filled.Visibility, contentDescription = "پیش‌نمایش") }
+                            )
                         }
                     }
                     if (selectedPage == 0) {
                         if (!focusMode) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                if (undo.isNotEmpty()) {
-                                    redo.add(EditSnapshot(title, draft.text))
-                                    val restored = undo.removeAt(undo.lastIndex)
-                                    title = restored.title
-                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
-                                    editVersion++
-                                    saved = false
-                                }
-                            }, enabled = undo.isNotEmpty() && document != null) { Text("برگشت") }
-                            OutlinedButton(onClick = {
-                                if (redo.isNotEmpty()) {
-                                    undo.add(EditSnapshot(title, draft.text))
-                                    val restored = redo.removeAt(redo.lastIndex)
-                                    title = restored.title
-                                    draft = TextFieldValue(restored.body, TextRange(restored.body.length))
-                                    editVersion++
-                                    saved = false
-                                }
-                            }, enabled = redo.isNotEmpty() && document != null) { Text("بازانجام") }
-                            Button(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) { Text("ذخیره") }
-                            OutlinedButton(onClick = { showSettings = true }) { Text("تنظیمات") }
-                            OutlinedButton(
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(
                                 onClick = {
-                                    val current = document ?: return@OutlinedButton
+                                    if (undo.isNotEmpty()) {
+                                        redo.add(EditSnapshot(title, draft.text))
+                                        val restored = undo.removeAt(undo.lastIndex)
+                                        title = restored.title
+                                        draft = TextFieldValue(restored.body, TextRange(restored.body.length))
+                                        editVersion++
+                                        saved = false
+                                    }
+                                },
+                                enabled = undo.isNotEmpty() && document != null
+                            ) { Icon(Icons.Filled.Undo, contentDescription = "برگشت") }
+                            IconButton(
+                                onClick = {
+                                    if (redo.isNotEmpty()) {
+                                        undo.add(EditSnapshot(title, draft.text))
+                                        val restored = redo.removeAt(redo.lastIndex)
+                                        title = restored.title
+                                        draft = TextFieldValue(restored.body, TextRange(restored.body.length))
+                                        editVersion++
+                                        saved = false
+                                    }
+                                },
+                                enabled = redo.isNotEmpty() && document != null
+                            ) { Icon(Icons.Filled.Redo, contentDescription = "بازانجام") }
+                            IconButton(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) {
+                                Icon(Icons.Filled.Save, contentDescription = "ذخیره")
+                            }
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(Icons.Filled.Settings, contentDescription = "تنظیمات")
+                            }
+                            IconButton(
+                                onClick = {
+                                    val current = document ?: return@IconButton
                                     scope.launch {
                                         history = repository.revisions(current.id)
                                         showHistory = true
                                     }
                                 },
                                 enabled = document != null
-                            ) { Text("تاریخچه") }
+                            ) { Icon(Icons.Filled.History, contentDescription = "تاریخچه") }
                             Box {
                                 OutlinedButton(onClick = { insertMenuExpanded = true }, enabled = document != null) { Text("+") }
                                 DropdownMenu(
@@ -1161,6 +1193,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Text("نمایش شماره خطوط")
                     }
                     Text("فونت متن")
+                    Text(
+                        "وزیرمتن به‌صورت آفلاین همراه برنامه است؛ B Lotus، Sahel و Noto Naskh Arabic فقط در صورت نصب بودن روی دستگاه قابل استفاده‌اند.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Box {
                         OutlinedButton(onClick = { fontMenuExpanded = true }) { Text(fontFamilyName) }
                         DropdownMenu(expanded = fontMenuExpanded, onDismissRequest = { fontMenuExpanded = false }) {
@@ -1173,9 +1210,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         }
                     }
                     Text("اندازه قلم: ${fontSize.toInt()}")
-                    Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
+                    Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..20f)
                     Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
-                    Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.0f..2.2f)
+                    Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.2f..2.0f)
                     Text("تماس با ما", fontWeight = FontWeight.Bold)
                     Text("sayedabbasmoslimy7@gmail.com", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

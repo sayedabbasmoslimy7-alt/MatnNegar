@@ -16,6 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -54,31 +56,51 @@ fun StructuredPreview(
     val parsed = TextParser.parse(source)
     val events = mutableListOf<PreviewEvent>()
     parsed.boxes.forEach { events += PreviewEvent(it.startOffset, it.endOffset, "box", box = it) }
-    parsed.messages.forEach { events += PreviewEvent(it.startOffset, it.endOffset, "message", message = it) }
-    parsed.tables.forEach { events += PreviewEvent(it.start, it.end, "table", table = it) }
-    parsed.headings.forEach { events += PreviewEvent(it.start, it.end, "heading", heading = it) }
-    parsed.dividers.forEach { events += PreviewEvent(it.start, it.end, "divider") }
-    parsed.links.forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
+    fun isOutsideTopLevelBoxes(start: Int, end: Int): Boolean =
+        parsed.boxes.none { start >= it.startOffset && end <= it.endOffset }
+    parsed.messages.filter { isOutsideTopLevelBoxes(it.startOffset, it.endOffset) }
+        .forEach { events += PreviewEvent(it.startOffset, it.endOffset, "message", message = it) }
+    parsed.tables.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "table", table = it) }
+    parsed.headings.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "heading", heading = it) }
+    parsed.dividers.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "divider") }
+    parsed.links.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
 
-    val treeNodes = TextParser.treeRoots(parsed.treeEdges)
     var offset = 0
-    var firstTreeLine = -1
-    var lastTreeEnd = -1
-    val treeLineRanges = mutableListOf<IntRange>()
+    var treeBlockStart = -1
+    var treeBlockEnd = -1
+    val treeBlockEdges = mutableListOf<Pair<String, String>>()
+    val treeLineRegex = Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$")
+    fun flushTreeBlock() {
+        if (treeBlockStart >= 0 && treeBlockEdges.isNotEmpty()) {
+            events += PreviewEvent(
+                treeBlockStart,
+                treeBlockEnd,
+                "tree",
+                treeNodes = TextParser.treeRoots(treeBlockEdges)
+            )
+        }
+        treeBlockStart = -1
+        treeBlockEnd = -1
+        treeBlockEdges.clear()
+    }
     source.split('\n').forEach { line ->
         val end = offset + line.length
-        if (Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$").matches(line) &&
-            events.none { offset < it.end && end > it.start }) {
-            if (firstTreeLine < 0) firstTreeLine = offset
-            lastTreeEnd = end
-            treeLineRanges += offset until end
+        val match = treeLineRegex.matchEntire(line)
+        if (match != null && events.none { offset < it.end && end > it.start }) {
+            if (treeBlockStart < 0) treeBlockStart = offset
+            treeBlockEnd = end
+            treeBlockEdges.add(match.groupValues[1].trim() to match.groupValues[2].trim())
+        } else {
+            flushTreeBlock()
         }
         offset = end + 1
     }
-    if (treeNodes.isNotEmpty() && firstTreeLine >= 0) {
-        events += PreviewEvent(firstTreeLine, lastTreeEnd, "tree", treeNodes = treeNodes)
-    }
-    val blocked = events.map { it.start until it.end } + treeLineRanges
+    flushTreeBlock()
+    val blocked = events.map { it.start until it.end }
     offset = 0
     source.split('\n').forEach { line ->
         val end = offset + line.length
@@ -105,9 +127,9 @@ fun StructuredPreview(
                 }
             ) {
                 when (event.kind) {
-                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily) }
+                    "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse, fontFamily, onJumpToSource) }
                     "message" -> event.message?.let { MessagePreview(it, fontFamily) }
-                    "table" -> event.table?.let { TablePreview(it, fontFamily) }
+                    "table" -> event.table?.let { TablePreview(it, fontFamily, onJumpToSource) }
                     "heading" -> event.heading?.let {
                         Text(it.text, fontSize = headingFontSizeSp(it.level).sp, fontWeight = headingFontWeight(it.level), fontFamily = fontFamily)
                     }
@@ -127,12 +149,18 @@ private fun BoxPreview(
     box: ParsedBox,
     collapsedIds: Set<String>,
     onToggleCollapse: (String) -> Unit,
-    fontFamily: FontFamily
+    fontFamily: FontFamily,
+    onJumpToSource: (Int, Int) -> Unit
 ) {
     var expanded by androidx.compose.runtime.remember(box.id, box.id in collapsedIds) {
         androidx.compose.runtime.mutableStateOf(box.id !in collapsedIds)
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable {
+            onJumpToSource(box.startOffset, box.endOffset)
+        },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = fontFamily)
@@ -149,7 +177,7 @@ private fun BoxPreview(
                         if (child.startOffset > cursor) {
                             Text(source.substring(cursor, child.startOffset), fontSize = 15.sp, fontFamily = fontFamily)
                         }
-                        BoxPreview(source, child, collapsedIds, onToggleCollapse, fontFamily)
+                        BoxPreview(source, child, collapsedIds, onToggleCollapse, fontFamily, onJumpToSource)
                         cursor = maxOf(cursor, child.endOffset)
                     }
                     if (cursor < box.contentEndOffset) {
@@ -194,14 +222,23 @@ private fun MessagePreview(message: ParsedMessage, fontFamily: FontFamily) {
 }
 
 @Composable
-private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
+private fun TablePreview(
+    table: ParsedTable,
+    fontFamily: FontFamily,
+    onJumpToSource: (Int, Int) -> Unit
+) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
+    val textMeasurer = rememberTextMeasurer()
+    val measureStyle = TextStyle(fontFamily = fontFamily, fontSize = 14.sp)
     val naturalLengths = (0 until columnCount).map { index ->
-        maxOf(
-            table.header.getOrNull(index)?.text?.length ?: 0,
-            table.rows.maxOfOrNull { it.cells.getOrNull(index)?.text?.length ?: 0 } ?: 0
-        ).coerceIn(4, 48).toFloat()
+        val candidates = buildList<String> {
+            table.header.getOrNull(index)?.text?.let { add(it) }
+            table.rows.forEach { row -> row.cells.getOrNull(index)?.text?.let { add(it) } }
+        }
+        candidates.maxOfOrNull { text ->
+            textMeasurer.measure(AnnotatedString(text), style = measureStyle).size.width.toFloat()
+        }?.coerceIn(32f, 320f) ?: 48f
     }
     val autoAverage = naturalLengths.filterIndexed { index, _ -> weights.getOrNull(index) == null }
         .takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
@@ -216,7 +253,9 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                 val w = resolvedWeights.getOrElse(index) { 1f }
                 Text(
                     cell.text,
-                    modifier = Modifier.weight(w).padding(8.dp),
+                    modifier = Modifier.weight(w).padding(8.dp).clickable {
+                        onJumpToSource(cell.start, cell.end)
+                    },
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     fontFamily = fontFamily
@@ -232,7 +271,9 @@ private fun TablePreview(table: ParsedTable, fontFamily: FontFamily) {
                     val w = resolvedWeights.getOrElse(index) { 1f }
                     Text(
                         cell?.text.orEmpty(),
-                        modifier = Modifier.weight(w).padding(8.dp),
+                        modifier = Modifier.weight(w).padding(8.dp).clickable {
+                            cell?.let { onJumpToSource(it.start, it.end) }
+                        },
                         fontSize = 14.sp,
                         fontFamily = fontFamily
                     )
@@ -282,10 +323,11 @@ private fun TreePreview(nodes: List<TreeNode>) {
                         nodes.forEach { collect(it, "") }
                     }
                     Text(paths.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
-                    nodes.forEach { TreeNodeActions(it) }
                 } else {
                     Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 }
+                // Keep the same per-node copy and collapse actions available in both views.
+                nodes.forEach { TreeNodeActions(it) }
             }
         }
     }
