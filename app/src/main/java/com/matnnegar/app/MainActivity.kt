@@ -74,6 +74,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MatnNegarApp() {
     val context = LocalContext.current
+    val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
+    val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
+    val scope = rememberCoroutineScope()
+    var document by remember { mutableStateOf<DocumentEntity?>(null) }
+    var draft by remember { mutableStateOf(TextFieldValue("")) }
+    var title by remember { mutableStateOf("متن‌نگار") }
+    var selectedPage by remember { mutableStateOf(0) }
+    var insertMenuExpanded by remember { mutableStateOf(false) }
+    val undo = remember { mutableStateListOf<String>() }
+    val redo = remember { mutableStateListOf<String>() }
+    var saved by remember { mutableStateOf(true) }
+    var startupWarning by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -87,18 +99,6 @@ private fun MatnNegarApp() {
             }
         }
     }
-    val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
-    val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
-    val scope = rememberCoroutineScope()
-    var document by remember { mutableStateOf<DocumentEntity?>(null) }
-    var draft by remember { mutableStateOf(TextFieldValue("")) }
-    var title by remember { mutableStateOf("متن‌نگار") }
-    var selectedPage by remember { mutableStateOf(0) }
-    var insertMenuExpanded by remember { mutableStateOf(false) }
-    val undo = remember { mutableStateListOf<String>() }
-    val redo = remember { mutableStateListOf<String>() }
-    var saved by remember { mutableStateOf(true) }
-    var startupWarning by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
