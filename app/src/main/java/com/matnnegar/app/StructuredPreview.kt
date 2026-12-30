@@ -264,6 +264,7 @@ private fun TreePreview(nodes: List<TreeNode>) {
                         nodes.forEach { collect(it, "") }
                     }
                     Text(paths.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                    nodes.forEach { TreeNodeActions(it) }
                 } else {
                     Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 }
@@ -271,3 +272,41 @@ private fun TreePreview(nodes: List<TreeNode>) {
         }
     }
 }
+
+
+@Composable
+private fun TreeNodeActions(node: TreeNode) {
+    val clipboard = LocalClipboardManager.current
+    Column(
+        Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(node.name, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(node.name))
+            }) { Text("کپی والد") }
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(node.children.joinToString("\n") { it.name }))
+            }, enabled = node.children.isNotEmpty()) { Text("کپی فرزندان") }
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(treeSubtreeText(node)))
+            }) { Text("کپی زیرشاخه") }
+        }
+        node.children.forEach { TreeNodeActions(it) }
+    }
+}
+
+private fun treeSubtreeText(root: TreeNode): String = buildString {
+    fun appendNode(node: TreeNode, prefix: String, isLast: Boolean) {
+        append(prefix)
+        append(if (isLast) "└── " else "├── ")
+        append(node.name)
+        append('\n')
+        val next = prefix + if (isLast) "    " else "│   "
+        node.children.forEachIndexed { index, child ->
+            appendNode(child, next, index == node.children.lastIndex)
+        }
+    }
+    appendNode(root, "", true)
+}.trimEnd()
