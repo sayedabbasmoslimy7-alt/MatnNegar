@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import java.text.BreakIterator
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,6 +30,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.awaitEachGesture
 import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -873,8 +877,21 @@ private fun EditorTab(
     imeVisible: Boolean,
     chromeCollapsed: Boolean
 ) {
+    var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val latestBody by rememberUpdatedState(body)
     val latestOnBody by rememberUpdatedState(onBody)
+    val latestTextLayout by rememberUpdatedState(editorTextLayout)
+    val editorVisualTransformation = remember(codeRanges, showLineNumbers, imeVisible) {
+        SyntaxLtrTransformation(
+            codeRanges = codeRanges,
+            showLineNumbers = showLineNumbers,
+            trailingBlankLines = if (imeVisible) 9 else 0
+        )
+    }
+    val editorOffsetMapping = remember(body.text, editorVisualTransformation) {
+        editorVisualTransformation.filter(AnnotatedString(body.text)).offsetMapping
+    }
+    val latestOffsetMapping by rememberUpdatedState(editorOffsetMapping)
     val multiTapSlopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
 
     Column(
@@ -970,28 +987,106 @@ private fun EditorTab(
                     var tapCount = 0
                     var lastTapTime = 0L
                     var lastTapPosition = Offset.Zero
+                    var lastTapOffset = 0
                     awaitEachGesture {
-                        val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                        val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                        if (up != null) {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        val nowAtDown = SystemClock.uptimeMillis()
+                        val isSecondTapCandidate =
+                            tapCount == 1 &&
+                            nowAtDown - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                            (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+                        val anchorWord = if (isSecondTapCandidate) {
+                            wordRangeAt(latestBody.text, lastTapOffset)
+                        } else null
+                        var dragSelectionActive = false
+                        var movedBeyondSlop = false
+                        var released = false
+                        var releasePosition = down.position
+
+                        while (!released) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val distance = (change.position - down.position).getDistance()
+                            if (distance > viewConfiguration.touchSlop) {
+                                movedBeyondSlop = true
+                                if (anchorWord != null) dragSelectionActive = true
+                            }
+                            if (dragSelectionActive) {
+                                val text = latestBody.text
+                                val layout = latestTextLayout
+                                if (layout != null && text.isNotEmpty()) {
+                                    val transformed = layout.getOffsetForPosition(change.position)
+                                    val offset = latestOffsetMapping.transformedToOriginal(
+                                        transformed
+                                    ).coerceIn(0, text.length)
+                                    val anchor = if (offset < lastTapOffset) {
+                                        anchorWord!!.end
+                                    } else {
+                                        anchorWord!!.start
+                                    }
+                                    val targetWord = wordRangeAt(text, offset)
+                                    val target = if (offset < lastTapOffset) {
+                                        targetWord.start
+                                    } else {
+                                        targetWord.end
+                                    }
+                                    latestOnBody(
+                                        latestBody.copy(
+                                            selection = TextRange(
+                                                minOf(anchor, target),
+                                                maxOf(anchor, target)
+                                            )
+                                        )
+                                    )
+                                }
+                                change.consume()
+                            }
+                            if (change.changedToUpIgnoreConsumed()) {
+                                releasePosition = change.position
+                                released = true
+                            }
+                        }
+
+                        if (dragSelectionActive) {
+                            tapCount = 0
+                        } else if (!movedBeyondSlop && released) {
                             val now = SystemClock.uptimeMillis()
-                            val closeToPrevious = (down.position - lastTapPosition).getDistance() <= multiTapSlopPx
-                            tapCount = if (now - lastTapTime <= 500L && closeToPrevious) tapCount + 1 else 1
+                            val closeToPrevious =
+                                (down.position - lastTapPosition).getDistance() <= viewConfiguration.touchSlop
+                            tapCount = if (
+                                now - lastTapTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                                closeToPrevious
+                            ) tapCount + 1 else 1
+                            val layout = latestTextLayout
+                            val offset = if (layout != null) {
+                                latestOffsetMapping.transformedToOriginal(
+                                    layout.getOffsetForPosition(releasePosition)
+                                ).coerceIn(0, latestBody.text.length)
+                            } else latestBody.selection.start.coerceIn(0, latestBody.text.length)
                             lastTapTime = now
                             lastTapPosition = down.position
+                            lastTapOffset = offset
                             when (tapCount) {
                                 3 -> {
                                     val text = latestBody.text
-                                    val anchor = latestBody.selection.start.coerceIn(0, text.length)
-                                    val lineStart = text.lastIndexOf('\n', anchor - 1) + 1
-                                    val nextBreak = text.indexOf('\n', anchor)
+                                    val lineStart = text.lastIndexOf('\\n', offset - 1) + 1
+                                    val nextBreak = text.indexOf('\\n', offset)
                                     val lineEnd = if (nextBreak >= 0) nextBreak else text.length
-                                    up.consume()
-                                    latestOnBody(latestBody.copy(selection = TextRange(lineStart, lineEnd)))
+                                    latestOnBody(
+                                        latestBody.copy(
+                                            selection = TextRange(lineStart, lineEnd)
+                                        )
+                                    )
                                 }
                                 4 -> {
-                                    up.consume()
-                                    latestOnBody(latestBody.copy(selection = TextRange(0, latestBody.text.length)))
+                                    latestOnBody(
+                                        latestBody.copy(
+                                            selection = TextRange(0, latestBody.text.length)
+                                        )
+                                    )
                                     tapCount = 0
                                 }
                             }
@@ -1000,11 +1095,8 @@ private fun EditorTab(
                         }
                     }
                 },
-            visualTransformation = SyntaxLtrTransformation(
-                codeRanges = codeRanges,
-                showLineNumbers = showLineNumbers,
-                trailingBlankLines = if (imeVisible) 9 else 0
-            ),
+            onTextLayout = { editorTextLayout = it },
+            visualTransformation = editorVisualTransformation,
             textStyle = LocalTextStyle.current.copy(
                 fontFamily = FontFamily.Monospace,
                 fontSize = fontSize.sp,
@@ -1012,6 +1104,19 @@ private fun EditorTab(
             )
         )
     }
+}
+
+private fun wordRangeAt(text: String, offset: Int): TextRange {
+    if (text.isEmpty()) return TextRange.Zero
+    val probe = offset.coerceIn(0, text.length - 1)
+    val iterator = BreakIterator.getWordInstance(Locale.ROOT)
+    iterator.setText(text)
+    var start = iterator.preceding((probe + 1).coerceAtMost(text.length))
+    if (start == BreakIterator.DONE) start = 0
+    var end = iterator.following(probe)
+    if (end == BreakIterator.DONE) end = text.length
+    if (start >= end) return TextRange(probe, (probe + 1).coerceAtMost(text.length))
+    return TextRange(start, end)
 }
 
 private fun isRtlLine(line: String): Boolean {
