@@ -2,7 +2,6 @@ package com.matnnegar.app.data
 
 import android.content.Context
 import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,7 +23,7 @@ class LegacyDataMigratorTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
+        context = org.robolectric.RuntimeEnvironment.getApplication()
         listOf("matnnegar_local", "matnnegar_theme", "matnnegar_settings", "matnnegar_migration")
             .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
         database = Room.inMemoryDatabaseBuilder(context, MatnDatabase::class.java)
