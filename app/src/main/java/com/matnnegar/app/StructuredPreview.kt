@@ -277,11 +277,21 @@ private fun TreePreview(nodes: List<TreeNode>) {
 @Composable
 private fun TreeNodeActions(node: TreeNode) {
     val clipboard = LocalClipboardManager.current
+    var expanded by androidx.compose.runtime.remember(node.name) {
+        androidx.compose.runtime.mutableStateOf(true)
+    }
     Column(
         Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(node.name, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(node.name, fontWeight = FontWeight.SemiBold)
+            if (node.children.isNotEmpty()) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "جمع" else "بازکردن")
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton(onClick = {
                 clipboard.setText(AnnotatedString(node.name))
@@ -293,7 +303,7 @@ private fun TreeNodeActions(node: TreeNode) {
                 clipboard.setText(AnnotatedString(treeSubtreeText(node)))
             }) { Text("کپی زیرشاخه") }
         }
-        node.children.forEach { TreeNodeActions(it) }
+        if (expanded) node.children.forEach { TreeNodeActions(it) }
     }
 }
 
