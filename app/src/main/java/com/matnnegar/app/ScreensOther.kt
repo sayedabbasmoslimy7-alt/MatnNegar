@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.LocalTextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -121,8 +122,11 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onContact: () -> Unit
 ) {
-    var fontSize by remember { mutableStateOf(store.loadFontSize()) }
+    var fontSize by remember { mutableStateOf(store.loadFontSize().coerceIn(10f, 40f)) }
     var lineHeight by remember { mutableStateOf(store.loadLineHeight()) }
+    var fontFamilyKey by remember { mutableStateOf(store.loadFontFamily()) }
+    var fontWeightKey by remember { mutableStateOf(store.loadFontWeight()) }
+    var fontMenuExpanded by remember { mutableStateOf(false) }
     var autoNight by remember { mutableStateOf(store.loadAutoNight()) }
     var showLineNumbers by remember { mutableStateOf(store.loadShowLineNumbers()) }
 
@@ -193,17 +197,61 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
 
-            Text("اندازه فونت ویرایشگر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("خانواده فونت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Box {
+                OutlinedButton(onClick = { fontMenuExpanded = true }) {
+                    Text(AppTypography.label(fontFamilyKey))
+                    Icon(Icons.Default.ArrowDropDown, null)
+                }
+                DropdownMenu(expanded = fontMenuExpanded, onDismissRequest = { fontMenuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Vazirmatn — وزیرمتن") }, onClick = {
+                        fontFamilyKey = "vazirmatn"; store.saveFontFamily(fontFamilyKey); fontMenuExpanded = false
+                    })
+                    DropdownMenuItem(text = { Text("Sahel — ساحل") }, onClick = {
+                        fontFamilyKey = "sahel"; store.saveFontFamily(fontFamilyKey); fontMenuExpanded = false
+                    })
+                    DropdownMenuItem(text = { Text("Noto Naskh Arabic") }, onClick = {
+                        fontFamilyKey = "noto_naskh"; store.saveFontFamily(fontFamilyKey); fontMenuExpanded = false
+                    })
+                    DropdownMenuItem(text = { Text("سیستم — Sans Serif") }, onClick = {
+                        fontFamilyKey = "system"; store.saveFontFamily(fontFamilyKey); fontMenuExpanded = false
+                    })
+                    DropdownMenuItem(
+                        enabled = false,
+                        text = { Text("B Lotus — نیازمند فایل و مجوز درج در برنامه") },
+                        onClick = {}
+                    )
+                }
+            }
+            Text("B Lotus پس از دریافت فایل مجازِ قابل‌درج در اپلیکیشن فعال می‌شود.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Spacer(Modifier.height(16.dp))
+            Text("ضخامت فونت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("light" to "نازک", "normal" to "معمولی", "bold" to "ضخیم").forEach { (key, label) ->
+                    FilterChip(
+                        selected = fontWeightKey == key,
+                        onClick = { fontWeightKey = key; store.saveFontWeight(key) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+
+            Text("اندازه فونت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("${fontSize.toInt()} sp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Slider(
                 value = fontSize,
                 onValueChange = { fontSize = it; store.saveFontSize(it) },
-                valueRange = 12f..20f,
-                steps = 7
+                valueRange = 10f..40f,
+                steps = 29
             )
 
             Spacer(Modifier.height(12.dp))
@@ -215,6 +263,25 @@ fun SettingsScreen(
                 valueRange = 1.2f..2.0f,
                 steps = 7
             )
+
+            Spacer(Modifier.height(14.dp))
+            Text("پیش‌نمایش زنده", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Text(
+                    "متن‌نگار؛ نمونه فارسی و English 123",
+                    modifier = Modifier.padding(14.dp),
+                    style = LocalTextStyle.current.copy(
+                        fontFamily = AppTypography.family(fontFamilyKey),
+                        fontSize = fontSize.sp,
+                        lineHeight = (fontSize * lineHeight).sp,
+                        fontWeight = AppTypography.weight(fontWeightKey)
+                    )
+                )
+            }
 
             Spacer(Modifier.height(28.dp))
             HorizontalDivider()
