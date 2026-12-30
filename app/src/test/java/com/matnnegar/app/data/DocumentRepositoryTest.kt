@@ -74,4 +74,16 @@ class DocumentRepositoryTest {
         }
     }
 
+    @Test
+    fun deletingDocumentAlsoDeletesItsRevisionHistory() = runBlocking {
+        val document = repository.createDocument("برای حذف")
+        repository.save(document.copy(body = "نسخه اول"))
+        assertEquals(1, repository.revisions(document.id).size)
+
+        repository.deleteDocument(document.id)
+
+        assertEquals(null, repository.find(document.id))
+        assertEquals(emptyList<DocumentRevisionEntity>(), repository.revisions(document.id))
+    }
+
 }
