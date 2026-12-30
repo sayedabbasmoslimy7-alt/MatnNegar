@@ -425,7 +425,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             val versionAtSave = editVersion
             val snapshot = current.copy(title = title, body = draft.text)
             try {
-                repository.save(snapshot)
+                repository.persistWorkingCopy(snapshot)
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
                 val saveIsCurrent = editVersion == versionAtSave
                 saved = saveIsCurrent
