@@ -82,6 +82,10 @@ class DocumentRepositoryTest {
 
         assertEquals("حرف نوشته‌شده", repository.find(created.id)?.body)
         assertEquals(emptyList<DocumentRevisionEntity>(), repository.revisions(created.id))
+        assertEquals(
+            "true",
+            repository.settings().single { it.key == "document.file_dirty.${created.id}" }.value
+        )
 
         repository.save(repository.find(created.id)!!.copy(body = "حرف نوشته‌شده"))
         assertEquals(1, repository.revisions(created.id).size)
