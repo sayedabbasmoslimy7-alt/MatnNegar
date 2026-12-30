@@ -66,6 +66,15 @@ interface DocumentDao {
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM document_revisions WHERE documentId = :id")
+    suspend fun deleteRevisionsForDocument(id: String)
+
+    @androidx.room.Transaction
+    suspend fun deleteDocumentAndRevisions(id: String) {
+        deleteRevisionsForDocument(id)
+        delete(id)
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacySettings(settings: List<AppSettingEntity>): List<Long>
 
