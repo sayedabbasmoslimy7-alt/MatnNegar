@@ -244,7 +244,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     LaunchedEffect(draft.text, title, document?.id) {
         if (document == null) return@LaunchedEffect
         saved = false
-        delay(1200)
+        delay(30_000)
         persistSnapshot()
     }
 
