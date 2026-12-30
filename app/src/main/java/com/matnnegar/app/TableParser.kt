@@ -14,8 +14,6 @@ object TableParser {
     fun isDivider(line: String): Boolean = DIVIDER.matches(line.trim())
 
     fun parseCells(line: String, lineStart: Int): List<ParsedTableCell> {
-        val t = line.trim()
-        val inner = t.substring(1, t.length - 1)
         val cells = mutableListOf<ParsedTableCell>()
         val sb = StringBuilder()
         var cellStart = line.indexOf('|') + 1
@@ -28,7 +26,7 @@ object TableParser {
                 continue
             }
             if (c == '|') {
-                cells.add(ParsedTableCell(sb.toString().trim(), cellStart, pos))
+                cells.add(createCell(sb.toString(), cellStart, pos, lineStart))
                 sb.clear()
                 cellStart = pos + 1
                 pos++
@@ -37,8 +35,18 @@ object TableParser {
             sb.append(c)
             pos++
         }
-        cells.add(ParsedTableCell(sb.toString().trim(), cellStart, line.length - 1))
+        cells.add(createCell(sb.toString(), cellStart, line.length - 1, lineStart))
         return cells
+    }
+
+    private fun createCell(text: String, rawStart: Int, rawEnd: Int, lineStart: Int): ParsedTableCell {
+        val leading = text.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) text.length else it }
+        val trailing = text.indexOfLast { !it.isWhitespace() } + 1
+        return ParsedTableCell(
+            text.trim(),
+            lineStart + rawStart + leading,
+            lineStart + rawStart + maxOf(leading, trailing)
+        )
     }
 
     fun parse(source: String): List<ParsedTable> {
