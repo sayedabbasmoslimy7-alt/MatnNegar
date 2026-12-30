@@ -99,6 +99,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showSettings by remember { mutableStateOf(false) }
     var showDocuments by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showFindReplace by remember { mutableStateOf(false) }
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
@@ -428,6 +429,13 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("یافتن و جایگزینی در سند") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            showFindReplace = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("جست‌وجوی اسناد") },
                                         onClick = {
                                             insertMenuExpanded = false
@@ -526,6 +534,17 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         showDocuments = false
                     }
                 }) { Text("سند جدید") }
+            }
+        )
+    }
+
+    if (showFindReplace) {
+        FindReplaceDialog(
+            source = draft.text,
+            onDismiss = { showFindReplace = false },
+            onReplace = { updated ->
+                recordEdit(TextFieldValue(updated, TextRange(updated.length)))
+                showFindReplace = false
             }
         )
     }
