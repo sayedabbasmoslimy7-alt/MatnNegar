@@ -86,6 +86,11 @@ private fun MatnNegarApp() {
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showDocuments by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
@@ -259,6 +264,41 @@ private fun MatnNegarApp() {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("فهرست اسناد") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                documentList = repository.allDocuments()
+                                                showDocuments = true
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("سند جدید") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                persistSnapshot()
+                                                val created = repository.createDocument()
+                                                document = created
+                                                title = created.title
+                                                draft = TextFieldValue("", TextRange(0))
+                                                undo.clear()
+                                                redo.clear()
+                                                saved = true
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("جست‌وجوی اسناد") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            searchQuery = ""
+                                            searchResults = emptyList()
+                                            showSearch = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("خط جداکننده") },
                                         onClick = { insertTemplate("---") }
                                     )
@@ -281,6 +321,123 @@ private fun MatnNegarApp() {
                 }
             }
         }
+    }
+
+    LaunchedEffect(searchQuery, showSearch) {
+        if (!showSearch || searchQuery.isBlank()) {
+            searchResults = emptyList()
+        } else {
+            delay(250)
+            searchResults = repository.searchDocuments(searchQuery)
+        }
+    }
+
+    if (showDocuments) {
+        AlertDialog(
+            onDismissRequest = { showDocuments = false },
+            title = { Text("اسناد ذخیره‌شده") },
+            text = {
+                if (documentList.isEmpty()) {
+                    Text("هنوز سندی ذخیره نشده است.")
+                } else {
+                    LazyColumn {
+                        items(documentList, key = { it.id }) { item ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        item.body.take(72).replace("\\n", " "),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        persistSnapshot()
+                                        val selected = repository.find(item.id) ?: return@launch
+                                        document = selected
+                                        title = selected.title
+                                        draft = TextFieldValue(selected.body, TextRange(selected.body.length))
+                                        undo.clear()
+                                        redo.clear()
+                                        saved = true
+                                        showDocuments = false
+                                    }
+                                }) { Text("بازکردن") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDocuments = false }) { Text("بستن") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        persistSnapshot()
+                        val created = repository.createDocument()
+                        document = created
+                        title = created.title
+                        draft = TextFieldValue("", TextRange(0))
+                        undo.clear()
+                        redo.clear()
+                        saved = true
+                        showDocuments = false
+                    }
+                }) { Text("سند جدید") }
+            }
+        )
+    }
+
+    if (showSearch) {
+        AlertDialog(
+            onDismissRequest = { showSearch = false },
+            title = { Text("جست‌وجوی همه اسناد") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("عبارت جست‌وجو") }
+                    )
+                    Text("${searchResults.size} نتیجه", style = MaterialTheme.typography.labelSmall)
+                    LazyColumn {
+                        items(searchResults, key = { it.id }) { item ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                Text(item.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
+                                Text(
+                                    item.body.substring(
+                                        (item.body.indexOf(searchQuery, ignoreCase = true) - 35).coerceAtLeast(0)
+                                    ).take(100).replace("\\n", " "),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        persistSnapshot()
+                                        val selected = repository.find(item.id) ?: return@launch
+                                        document = selected
+                                        title = selected.title
+                                        draft = TextFieldValue(selected.body, TextRange(selected.body.length))
+                                        undo.clear()
+                                        redo.clear()
+                                        saved = true
+                                        showSearch = false
+                                    }
+                                }) { Text("بازکردن سند") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSearch = false }) { Text("بستن") }
+            }
+        )
     }
 
     if (showSettings) {
