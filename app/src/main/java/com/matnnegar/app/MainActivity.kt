@@ -194,14 +194,15 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             val requested = Typeface.create(name, Typeface.NORMAL)
             return if (requested == Typeface.DEFAULT) fallback else FontFamily(requested)
         }
+        val bundledPersianFallback = FontFamily(Font(R.font.vazirmatn_regular))
         when (fontFamilyName) {
-            "Vazirmatn" -> FontFamily(Font(R.font.vazirmatn_regular))
-            "B Lotus" -> installedOrFallback("B Lotus", FontFamily.Serif)
-            "Sahel" -> installedOrFallback("Sahel", FontFamily.SansSerif)
-            "Noto Naskh Arabic" -> installedOrFallback("Noto Naskh Arabic", FontFamily.Serif)
+            "Vazirmatn" -> bundledPersianFallback
+            "B Lotus" -> installedOrFallback("B Lotus", bundledPersianFallback)
+            "Sahel" -> installedOrFallback("Sahel", bundledPersianFallback)
+            "Noto Naskh Arabic" -> installedOrFallback("Noto Naskh Arabic", bundledPersianFallback)
             "Monospace" -> FontFamily.Monospace
             "Sans Serif" -> FontFamily.SansSerif
-            else -> FontFamily.Serif
+            else -> bundledPersianFallback
         }
     }
     var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -1194,7 +1195,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     }
                     Text("فونت متن")
                     Text(
-                        "وزیرمتن به‌صورت آفلاین همراه برنامه است؛ B Lotus، Sahel و Noto Naskh Arabic فقط در صورت نصب بودن روی دستگاه قابل استفاده‌اند.",
+                        "وزیرمتن به‌صورت آفلاین همراه برنامه است؛ فونت‌های B Lotus، Sahel و Noto Naskh Arabic در صورت نصب بودن استفاده می‌شوند و در غیر این صورت وزیرمتن جایگزین می‌شود.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
