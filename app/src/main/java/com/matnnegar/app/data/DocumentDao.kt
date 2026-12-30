@@ -40,9 +40,8 @@ interface DocumentDao {
     suspend fun revisions(documentId: String): List<DocumentRevisionEntity>
 
     /**
-     * Reads the latest revision and writes the document/revision under one Room
-     * transaction. This prevents concurrent autosaves from creating duplicate
-     * snapshots or comparing against a stale revision.
+     * Writes an explicit-save revision and the document under one Room transaction.
+     * Per-keystroke working-copy persistence uses upsert() and does not create history noise.
      */
     @androidx.room.Transaction
     suspend fun saveWithRevision(document: DocumentEntity) {

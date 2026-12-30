@@ -46,6 +46,48 @@ class DocumentRepositoryTest {
         assertEquals(emptyList<DocumentEntity>(), repository.searchDocuments(" "))
     }
     @Test
+    fun workingCopyIsRecoveredAfterDatabaseReopen() = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val databaseName = "working-copy-recovery-test.db"
+        context.deleteDatabase(databaseName)
+        val firstDatabase = Room.databaseBuilder(context, MatnDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        var documentId: String? = null
+        try {
+            val firstRepository = DocumentRepository(firstDatabase.documents())
+            val created = firstRepository.createDocument("بازیابی پس از راه‌اندازی")
+            documentId = created.id
+            firstRepository.persistWorkingCopy(created.copy(body = "حرف پس از ریستارت"))
+        } finally {
+            firstDatabase.close()
+        }
+
+        val reopenedDatabase = Room.databaseBuilder(context, MatnDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val reopenedRepository = DocumentRepository(reopenedDatabase.documents())
+            assertEquals("حرف پس از ریستارت", reopenedRepository.find(requireNotNull(documentId))?.body)
+        } finally {
+            reopenedDatabase.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun workingCopySurvivesWithoutCreatingRevisionUntilExplicitSave() = runBlocking {
+        val created = repository.createDocument("سند کاری")
+        repository.persistWorkingCopy(created.copy(body = "حرف نوشته‌شده"))
+
+        assertEquals("حرف نوشته‌شده", repository.find(created.id)?.body)
+        assertEquals(emptyList<DocumentRevisionEntity>(), repository.revisions(created.id))
+
+        repository.save(repository.find(created.id)!!.copy(body = "حرف نوشته‌شده"))
+        assertEquals(1, repository.revisions(created.id).size)
+    }
+
+    @Test
     fun backupRoundTripRestoresDocumentsHistoryAndSettingsWithoutLoss() = runBlocking {
         val original = repository.createDocument("سند پشتیبان")
         repository.save(original.copy(body = "متن فارسی و English"))

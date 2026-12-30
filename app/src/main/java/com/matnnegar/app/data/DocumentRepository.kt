@@ -14,6 +14,14 @@ class DocumentRepository(private val dao: DocumentDao) {
         return DocumentEntity(UUID.randomUUID().toString(), title, "", now).also { dao.upsert(it) }
     }
 
+    /**
+     * Durably stores the private working copy without creating a user-visible
+     * revision. The external source file is never touched by this operation.
+     */
+    suspend fun persistWorkingCopy(document: DocumentEntity) {
+        dao.upsert(document.copy(updatedAt = System.currentTimeMillis()))
+    }
+
     suspend fun save(document: DocumentEntity) {
         val saved = document.copy(updatedAt = System.currentTimeMillis())
         dao.saveWithRevision(saved)
