@@ -74,6 +74,8 @@ class LegacyDataMigrator(context: Context, private val repository: DocumentRepos
     suspend fun migrateSettingsIfNeeded(): Int = withContext(Dispatchers.IO) {
         if (markerPrefs.getBoolean(KEY_SETTINGS_MIGRATED, false)) return@withContext 0
 
+        // SharedPreferences does not persist getter defaults. Import them explicitly
+        // so a fresh install upgraded from the legacy app keeps the same behavior.
         val settings = buildList {
             themePrefs.all.forEach { (key, value) ->
                 value?.let { add(AppSettingEntity("theme.$key", it.toString())) }
@@ -81,6 +83,12 @@ class LegacyDataMigrator(context: Context, private val repository: DocumentRepos
             settingsPrefs.all.forEach { (key, value) ->
                 value?.let { add(AppSettingEntity("settings.$key", it.toString())) }
             }
+
+            add(AppSettingEntity("theme.theme", themePrefs.getString("theme", "dark") ?: "dark"))
+            add(AppSettingEntity("settings.font_size", settingsPrefs.getFloat("font_size", 14f).toString()))
+            add(AppSettingEntity("settings.line_height", settingsPrefs.getFloat("line_height", 1.4f).toString()))
+            add(AppSettingEntity("settings.auto_night", settingsPrefs.getBoolean("auto_night", false).toString()))
+            add(AppSettingEntity("settings.show_line_numbers", settingsPrefs.getBoolean("show_line_numbers", false).toString()))
         }.distinctBy { it.key }
 
         repository.importLegacySettings(settings)
