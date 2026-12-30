@@ -253,9 +253,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             (0 until values.length()).map { values.getString(it) }.toSet()
                         }.getOrDefault(emptySet())
                     }
-                    fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull() ?: fontSize
+                    fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull()?.coerceIn(12f, 20f) ?: fontSize
                     fontFamilyName = restoredSettings["settings.font_family"] ?: fontFamilyName
-                    lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
+                    lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull()?.coerceIn(1.2f, 2.0f) ?: lineSpacing
                     val restoredTheme = restoredSettings["theme.theme"]
                     if (restoredTheme != null) {
                         blueNight = restoredTheme.equals("blue-night", ignoreCase = true) || restoredTheme.equals("blue_night", ignoreCase = true)
@@ -295,9 +295,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         try {
             val loaded = repository.loadOrCreate()
             val storedSettings = repository.settings().associate { it.key to it.value }
-            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
+            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull()?.coerceIn(12f, 20f) ?: 14f
             fontFamilyName = storedSettings["settings.font_family"] ?: "B Lotus"
-            lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
+            lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull()?.coerceIn(1.2f, 2.0f) ?: 1.4f
             val savedTheme = storedSettings["theme.theme"] ?: "dark"
             blueNight = savedTheme.equals("blue-night", ignoreCase = true) || savedTheme.equals("blue_night", ignoreCase = true)
             systemTheme = savedTheme.equals("system", ignoreCase = true)
@@ -1210,9 +1210,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         }
                     }
                     Text("اندازه قلم: ${fontSize.toInt()}")
-                    Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
+                    Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..20f)
                     Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
-                    Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.0f..2.2f)
+                    Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.2f..2.0f)
                     Text("تماس با ما", fontWeight = FontWeight.Bold)
                     Text("sayedabbasmoslimy7@gmail.com", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
