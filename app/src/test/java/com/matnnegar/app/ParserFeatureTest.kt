@@ -24,6 +24,19 @@ class ParserFeatureTest {
         assertEquals("Description", table.header[1].text)
     }
 
+    @Test fun treeCyclesRemainVisibleInsteadOfDisappearing() {
+        val roots = TextParser.treeRoots(listOf("A" to "B", "B" to "A"))
+        assertEquals(1, roots.size)
+        assertEquals("A", roots.single().name)
+        assertEquals("B", roots.single().children.single().name)
+    }
+
+    @Test fun escapedPipesStayInsideTheirTableCell() {
+        val cells = TableParser.parseCells("| left\\|right | next |", 20)
+        assertEquals(listOf("left|right", "next"), cells.map { it.text })
+        assertEquals(21, cells.first().start)
+    }
+
     @Test fun codeBoxesDoNotParseTreeSyntaxInsideCode() {
         val source = "\"\"\"[python]\nA --> B\n\"\"\"\nA --> C"
         val parsed = TextParser.parse(source)
