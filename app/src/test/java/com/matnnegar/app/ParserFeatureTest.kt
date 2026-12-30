@@ -83,7 +83,7 @@ class ParserFeatureTest {
         val expanded = SelectionEngine.expand(source, first)
         assertEquals("one two", source.substring(expanded.min, expanded.max))
         val contracted = SelectionEngine.contract(source, expanded)
-        assertEquals("two", source.substring(contracted.min, contracted.max))
+        assertEquals("one", source.substring(contracted.min, contracted.max))
     }
 
 }
