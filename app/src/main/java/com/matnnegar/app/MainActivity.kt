@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Typeface
 import org.json.JSONArray
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -130,6 +132,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
     var collapsedBoxIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var fontSize by remember { mutableStateOf(14f) }
+    var fontFamilyName by remember { mutableStateOf("B Lotus") }
+    var fontMenuExpanded by remember { mutableStateOf(false) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
     var blueNight by remember { mutableStateOf(false) }
@@ -143,6 +147,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     }
     val editorTransformation = remember(editorCodeRanges, showLineNumbers) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
+    }
+    val editorFontFamily = remember(fontFamilyName) {
+        FontFamily(Typeface.create(fontFamilyName, Typeface.NORMAL))
     }
     var editorTextLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val editorOffsetMapping = remember(draft.text, editorTransformation) {
@@ -189,6 +196,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     documentList = repository.allDocuments()
                     val restoredSettings = repository.settings().associate { it.key to it.value }
                     fontSize = restoredSettings["settings.font_size"]?.toFloatOrNull() ?: fontSize
+                    fontFamilyName = restoredSettings["settings.font_family"] ?: fontFamilyName
                     lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
                     val restoredTheme = restoredSettings["theme.theme"]
                     if (restoredTheme != null) {
@@ -230,6 +238,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             val loaded = repository.loadOrCreate()
             val storedSettings = repository.settings().associate { it.key to it.value }
             fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
+            fontFamilyName = storedSettings["settings.font_family"] ?: "B Lotus"
             lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
             val savedTheme = storedSettings["theme.theme"] ?: "dark"
             blueNight = savedTheme.equals("blue-night", ignoreCase = true) || savedTheme.equals("blue_night", ignoreCase = true)
@@ -703,7 +712,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             enabled = document != null,
                             modifier = Modifier.weight(1f).fillMaxWidth().then(selectionModifier),
                             onTextLayout = { editorTextLayout = it },
-                            textStyle = TextStyle(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
+                            textStyle = TextStyle(fontFamily = editorFontFamily, fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
                             visualTransformation = editorTransformation,
                             label = { Text("متن سند") }
                         )
@@ -1030,6 +1039,18 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Checkbox(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it })
                         Text("نمایش شماره خطوط")
                     }
+                    Text("فونت متن")
+                    Box {
+                        OutlinedButton(onClick = { fontMenuExpanded = true }) { Text(fontFamilyName) }
+                        DropdownMenu(expanded = fontMenuExpanded, onDismissRequest = { fontMenuExpanded = false }) {
+                            listOf("B Lotus", "Vazirmatn", "Sahel", "Noto Naskh Arabic", "Sans Serif", "Monospace").forEach { font ->
+                                DropdownMenuItem(
+                                    text = { Text(font) },
+                                    onClick = { fontFamilyName = font; fontMenuExpanded = false }
+                                )
+                            }
+                        }
+                    }
                     Text("اندازه قلم: ${fontSize.toInt()}")
                     Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
                     Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
@@ -1052,6 +1073,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 TextButton(onClick = {
                     scope.launch {
                         repository.saveSetting("settings.font_size", fontSize.toString())
+                        repository.saveSetting("settings.font_family", fontFamilyName)
                         repository.saveSetting("settings.line_height", lineSpacing.toString())
                         repository.saveSetting("theme.theme", when {
                             systemTheme -> "system"
