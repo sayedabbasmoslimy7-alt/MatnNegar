@@ -2,6 +2,7 @@ package com.matnnegar.app
 
 import android.os.Bundle
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +60,8 @@ import com.matnnegar.app.data.DocumentRevisionEntity
 import com.matnnegar.app.data.LegacyDataMigrator
 import com.matnnegar.app.data.MatnDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,12 +70,12 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MatnNegarApp() }
+        setContent { MatnNegarApp(intent?.data) }
     }
 }
 
 @Composable
-private fun MatnNegarApp() {
+private fun MatnNegarApp(importUri: Uri? = null) {
     val context = LocalContext.current
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
     val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
@@ -131,6 +134,26 @@ private fun MatnNegarApp() {
             document = loaded
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
+            if (importUri != null) {
+                val importedText = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(importUri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }
+                if (importedText != null) {
+                    val importedTitle = importUri.lastPathSegment
+                        ?.substringAfterLast(':')
+                        ?.substringAfterLast('/')
+                        ?.substringBeforeLast('.')
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "سند واردشده"
+                    val importedDocument = repository.createDocument(importedTitle)
+                    document = importedDocument
+                    title = importedTitle
+                    draft = TextFieldValue(importedText, TextRange(importedText.length))
+                    saved = false
+                } else {
+                    startupWarning = "خواندن فایل ورودی ممکن نشد."
+                }
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
