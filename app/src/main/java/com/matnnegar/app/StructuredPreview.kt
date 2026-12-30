@@ -56,11 +56,18 @@ fun StructuredPreview(
     val parsed = TextParser.parse(source)
     val events = mutableListOf<PreviewEvent>()
     parsed.boxes.forEach { events += PreviewEvent(it.startOffset, it.endOffset, "box", box = it) }
-    parsed.messages.forEach { events += PreviewEvent(it.startOffset, it.endOffset, "message", message = it) }
-    parsed.tables.forEach { events += PreviewEvent(it.start, it.end, "table", table = it) }
-    parsed.headings.forEach { events += PreviewEvent(it.start, it.end, "heading", heading = it) }
-    parsed.dividers.forEach { events += PreviewEvent(it.start, it.end, "divider") }
-    parsed.links.forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
+    fun isOutsideTopLevelBoxes(start: Int, end: Int): Boolean =
+        parsed.boxes.none { start >= it.startOffset && end <= it.endOffset }
+    parsed.messages.filter { isOutsideTopLevelBoxes(it.startOffset, it.endOffset) }
+        .forEach { events += PreviewEvent(it.startOffset, it.endOffset, "message", message = it) }
+    parsed.tables.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "table", table = it) }
+    parsed.headings.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "heading", heading = it) }
+    parsed.dividers.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "divider") }
+    parsed.links.filter { isOutsideTopLevelBoxes(it.start, it.end) }
+        .forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
 
     var offset = 0
     var treeBlockStart = -1
