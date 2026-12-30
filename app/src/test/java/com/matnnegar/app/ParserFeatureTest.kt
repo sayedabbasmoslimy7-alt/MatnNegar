@@ -53,4 +53,20 @@ class ParserFeatureTest {
         assertEquals(listOf("A" to "C"), parsed.treeEdges)
         assertTrue(parsed.allBoxes.single().isCode)
     }
+    @Test fun findReplaceSupportsLiteralCaseInsensitiveSearch() {
+        val pattern = FindReplaceEngine.compile("kotlin", false, false, false)!!
+        assertEquals("I use Java and Kotlin", FindReplaceEngine.replaceAll("I use Java and kotlin", pattern, "Kotlin"))
+    }
+
+    @Test fun findReplaceSupportsRegexAndUnicodeWholeWords() {
+        val pattern = FindReplaceEngine.compile("کتاب", false, true, false)!!
+        assertEquals(1, pattern.findAll("این کتاب خوب است؛ کتابخانه بزرگ است.").count())
+        val digits = FindReplaceEngine.compile("[0-9]+", true, false, true)!!
+        assertEquals("نسخه X", FindReplaceEngine.replaceAll("نسخه 12", digits, "X"))
+    }
+
+    @Test fun invalidRegularExpressionsAreRejectedSafely() {
+        assertEquals(null, FindReplaceEngine.compile("(", true, false, false))
+    }
+
 }
