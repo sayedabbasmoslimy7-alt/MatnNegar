@@ -1,3 +1,14 @@
+val releaseKeystorePath = providers.environmentVariable("MATNNEGAR_KEYSTORE_PATH").orNull
+val releaseKeystorePassword = providers.environmentVariable("MATNNEGAR_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("MATNNEGAR_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("MATNNEGAR_KEY_PASSWORD").orNull
+val releaseSigningConfigured = listOf(
+    releaseKeystorePath,
+    releaseKeystorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,8 +22,8 @@ android {
         applicationId = "com.matnnegar.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0-rc1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -21,6 +32,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
