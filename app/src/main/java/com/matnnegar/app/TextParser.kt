@@ -112,6 +112,7 @@ object TextParser {
         }
 
         val codeRanges = allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
+        val boxRanges = allBoxes.map { it.startOffset to it.endOffset }
 
         val treeEdges = parseTreeEdges(source, codeRanges)
         val messages = parseMessages(source, codeRanges)
@@ -122,7 +123,7 @@ object TextParser {
         val dividers = TableParser.parseDividers(source).filter { d ->
             !codeRanges.any { d.start >= it.first && d.end <= it.second }
         }
-        val headings = parseHeadings(source, codeRanges)
+        val headings = parseHeadings(source, boxRanges)
 
         return ParseResult(
             boxes = topBoxes,
@@ -237,14 +238,14 @@ object TextParser {
 
     private fun parseHeadings(
         source: String,
-        codeRanges: List<Pair<Int, Int>>
+        boxRanges: List<Pair<Int, Int>>
     ): List<ParsedHeading> {
         val result = mutableListOf<ParsedHeading>()
         var pos = 0
         while (pos <= source.length) {
             val nl = source.indexOf('\n', pos)
             val lineEnd = if (nl == -1) source.length else nl
-            if (!inCode(pos, codeRanges)) {
+            if (boxRanges.none { pos >= it.first && pos < it.second }) {
                 val line = source.substring(pos, lineEnd)
                 val h = parseHeading(line, pos)
                 if (h != null) {
