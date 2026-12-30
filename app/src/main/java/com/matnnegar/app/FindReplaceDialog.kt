@@ -28,7 +28,7 @@ object FindReplaceEngine {
         if (query.isEmpty()) return null
         return runCatching {
             var expression = if (useRegex) query else Regex.escape(query)
-            if (wholeWord) expression = "(?<![\\\\p{L}\\\\p{N}_])(?:$expression)(?![\\\\p{L}\\\\p{N}_])"
+            if (wholeWord) expression = "(?<![\\p{L}\\p{N}_])(?:$expression)(?![\\p{L}\\p{N}_])"
             Regex(expression, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
         }.getOrNull()
     }
