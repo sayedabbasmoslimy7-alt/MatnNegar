@@ -42,8 +42,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MatnNegarApp(importUri: Uri? = null) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
     val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
     val backupManager = remember { BackupManager(repository) }
@@ -103,6 +106,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
+    var blueNight by remember { mutableStateOf(false) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -168,7 +172,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             val storedSettings = repository.settings().associate { it.key to it.value }
             fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
             lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
-            darkTheme = storedSettings["theme.theme"]?.equals("dark", ignoreCase = true) ?: true
+            val savedTheme = storedSettings["theme.theme"] ?: "dark"
+            blueNight = savedTheme.equals("blue-night", ignoreCase = true)
+            darkTheme = !savedTheme.equals("light", ignoreCase = true)
             document = loaded
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
@@ -248,7 +254,19 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         persistSnapshot()
     }
 
-    MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
+    MaterialTheme(
+        colorScheme = when {
+            blueNight -> darkColorScheme(
+                primary = Color(0xFF90CAF9),
+                secondary = Color(0xFF80CBC4),
+                background = Color(0xFF081525),
+                surface = Color(0xFF10243A),
+                surfaceVariant = Color(0xFF18324D)
+            )
+            darkTheme -> darkColorScheme()
+            else -> lightColorScheme()
+        }
+    ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -567,13 +585,26 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { darkTheme = true }) { Text("تاریک") }
-                        OutlinedButton(onClick = { darkTheme = false }) { Text("روشن") }
+                        OutlinedButton(onClick = { blueNight = false; darkTheme = true }) { Text("تاریک") }
+                        OutlinedButton(onClick = { blueNight = false; darkTheme = false }) { Text("روشن") }
+                        OutlinedButton(onClick = { blueNight = true; darkTheme = true }) { Text("آبی شبانه") }
                     }
                     Text("اندازه قلم: ${fontSize.toInt()}")
                     Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
                     Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
                     Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.0f..2.2f)
+                    Text("تماس با ما", fontWeight = FontWeight.Bold)
+                    Text("sayedabbasmoslimy7@gmail.com", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            clipboard.setText(AnnotatedString("sayedabbasmoslimy7@gmail.com"))
+                        }) { Text("کپی ایمیل") }
+                        TextButton(onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:sayedabbasmoslimy7@gmail.com"))
+                            )
+                        }) { Text("ارسال ایمیل") }
+                    }
                 }
             },
             confirmButton = {
@@ -581,7 +612,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     scope.launch {
                         repository.saveSetting("settings.font_size", fontSize.toString())
                         repository.saveSetting("settings.line_height", lineSpacing.toString())
-                        repository.saveSetting("theme.theme", if (darkTheme) "dark" else "light")
+                        repository.saveSetting("theme.theme", if (blueNight) "blue-night" else if (darkTheme) "dark" else "light")
                     }
                     showSettings = false
                 }) { Text("ذخیره تنظیمات") }
