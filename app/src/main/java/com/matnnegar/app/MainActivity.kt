@@ -1,8 +1,11 @@
 package com.matnnegar.app
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +74,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MatnNegarApp() {
     val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(draft.text)
+                } ?: error("Unable to open destination")
+            }.onFailure {
+                startupWarning = "ذخیره خروجی انجام نشد؛ مقصد یا فضای ذخیره‌سازی را بررسی کنید."
+            }
+        }
+    }
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
     val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
     val scope = rememberCoroutineScope()
@@ -261,6 +277,27 @@ private fun MatnNegarApp() {
                                         onClick = {
                                             val snippet = "| ستون ۱ | ستون ۲ |\n---\n| سلول ۱ | سلول ۲ |"
                                             insertTemplate(snippet)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("ذخیره به‌عنوان فایل متنی") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            val safeName = title.trim().ifBlank { "MatnNegar" }
+                                                .replace(Regex("[\\\\/:*?\\\"<>|]"), "_")
+                                            exportLauncher.launch("$safeName.txt")
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("اشتراک‌گذاری متن خام") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            val send = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, title)
+                                                putExtra(Intent.EXTRA_TEXT, draft.text)
+                                            }
+                                            context.startActivity(Intent.createChooser(send, "اشتراک‌گذاری متن"))
                                         }
                                     )
                                     DropdownMenuItem(
