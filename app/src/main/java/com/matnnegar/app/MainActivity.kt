@@ -378,6 +378,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     }
 
     LaunchedEffect(document?.id) {
+        previewFilter = ""
         val documentId = document?.id ?: return@LaunchedEffect
         val raw = repository.settings().firstOrNull { it.key == "settings.collapsed_$documentId" }?.value ?: "[]"
         collapsedBoxIds = runCatching {
