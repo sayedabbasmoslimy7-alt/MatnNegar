@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -21,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +49,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.matnnegar.app.data.DocumentEntity
 import com.matnnegar.app.data.DocumentRepository
+import com.matnnegar.app.data.DocumentRevisionEntity
 import com.matnnegar.app.data.LegacyDataMigrator
 import com.matnnegar.app.data.MatnDatabase
 import kotlinx.coroutines.CancellationException
@@ -75,6 +80,8 @@ private fun MatnNegarApp() {
     val redo = remember { mutableStateListOf<String>() }
     var saved by remember { mutableStateOf(true) }
     var startupWarning by remember { mutableStateOf<String?>(null) }
+    var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
+    var showHistory by remember { mutableStateOf(false) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
 
@@ -180,6 +187,16 @@ private fun MatnNegarApp() {
                                 }
                             }, enabled = redo.isNotEmpty() && document != null) { Text("بازانجام") }
                             Button(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) { Text("ذخیره") }
+                            OutlinedButton(
+                                onClick = {
+                                    val current = document ?: return@OutlinedButton
+                                    scope.launch {
+                                        history = repository.revisions(current.id)
+                                        showHistory = true
+                                    }
+                                },
+                                enabled = document != null
+                            ) { Text("تاریخچه") }
                             Box {
                                 OutlinedButton(onClick = { insertMenuExpanded = true }, enabled = document != null) { Text("+") }
                                 DropdownMenu(
@@ -252,5 +269,43 @@ private fun MatnNegarApp() {
                 }
             }
         }
+    }
+
+    if (showHistory) {
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            title = { Text("تاریخچه سند") },
+            text = {
+                if (history.isEmpty()) {
+                    Text("هنوز نسخه‌ای از سند ثبت نشده است.")
+                } else {
+                    LazyColumn {
+                        items(history, key = { it.id }) { revision ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                Text(revision.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
+                                Text(
+                                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(revision.timestamp)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    revision.body.take(100).replace("\\n", " "),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                TextButton(onClick = {
+                                    title = revision.title
+                                    draft = TextFieldValue(revision.body, TextRange(revision.body.length))
+                                    editVersion++
+                                    saved = false
+                                    showHistory = false
+                                }) { Text("بازیابی این نسخه") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHistory = false }) { Text("بستن") }
+            }
+        )
     }
 }
