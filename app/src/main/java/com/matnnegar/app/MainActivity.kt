@@ -190,11 +190,15 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
     }
     val editorFontFamily = remember(fontFamilyName) {
+        fun installedOrFallback(name: String, fallback: FontFamily): FontFamily {
+            val requested = Typeface.create(name, Typeface.NORMAL)
+            return if (requested == Typeface.DEFAULT) fallback else FontFamily(requested)
+        }
         when (fontFamilyName) {
             "Vazirmatn" -> FontFamily(Font(R.font.vazirmatn_regular))
-            "B Lotus" -> FontFamily(Typeface.create("B Lotus", Typeface.NORMAL))
-            "Sahel" -> FontFamily(Typeface.create("Sahel", Typeface.NORMAL))
-            "Noto Naskh Arabic" -> FontFamily(Typeface.create("Noto Naskh Arabic", Typeface.NORMAL))
+            "B Lotus" -> installedOrFallback("B Lotus", FontFamily.Serif)
+            "Sahel" -> installedOrFallback("Sahel", FontFamily.SansSerif)
+            "Noto Naskh Arabic" -> installedOrFallback("Noto Naskh Arabic", FontFamily.Serif)
             "Monospace" -> FontFamily.Monospace
             "Sans Serif" -> FontFamily.SansSerif
             else -> FontFamily.Serif
