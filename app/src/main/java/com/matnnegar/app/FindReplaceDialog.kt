@@ -1,0 +1,97 @@
+package com.matnnegar.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun FindReplaceDialog(
+    source: String,
+    onDismiss: () -> Unit,
+    onReplace: (String) -> Unit
+) {
+    var findText by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
+    var useRegex by remember { mutableStateOf(false) }
+    var wholeWord by remember { mutableStateOf(false) }
+    var caseSensitive by remember { mutableStateOf(false) }
+
+    val pattern = remember(findText, useRegex, wholeWord, caseSensitive) {
+        if (findText.isEmpty()) null else runCatching {
+            var expression = if (useRegex) findText else Regex.escape(findText)
+            if (wholeWord) expression = "(?<![\\p{L}\\p{N}_])(?:$expression)(?![\\p{L}\\p{N}_])"
+            Regex(expression, if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
+        }.getOrNull()
+    }
+    val matches = remember(pattern, source) { pattern?.findAll(source)?.count() ?: 0 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("یافتن و جایگزینی") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextField(
+                    value = findText,
+                    onValueChange = { findText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("عبارت مورد جست‌وجو") }
+                )
+                TextField(
+                    value = replaceText,
+                    onValueChange = { replaceText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("جایگزین با") }
+                )
+                Text(
+                    when {
+                        findText.isEmpty() -> "عبارت جست‌وجو را وارد کنید."
+                        pattern == null -> "عبارت منظم معتبر نیست."
+                        else -> "$matches مورد پیدا شد."
+                    },
+                    color = if (pattern == null && findText.isNotEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row {
+                    Checkbox(checked = useRegex, onCheckedChange = { useRegex = it })
+                    Text("Regex")
+                }
+                Row {
+                    Checkbox(checked = wholeWord, onCheckedChange = { wholeWord = it })
+                    Text("کلمه کامل")
+                }
+                Row {
+                    Checkbox(checked = caseSensitive, onCheckedChange = { caseSensitive = it })
+                    Text("حساس به بزرگی و کوچکی حروف")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val activePattern = pattern ?: return@TextButton
+                    onReplace(activePattern.replace(source) { replaceText })
+                },
+                enabled = pattern != null && matches > 0
+            ) { Text("جایگزینی همه") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("بستن") }
+        }
+    )
+}
