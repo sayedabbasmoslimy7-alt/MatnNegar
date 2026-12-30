@@ -21,6 +21,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -82,6 +83,9 @@ private fun MatnNegarApp() {
     var startupWarning by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var fontSize by remember { mutableStateOf(16f) }
+    var lineSpacing by remember { mutableStateOf(1.4f) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
 
@@ -96,6 +100,9 @@ private fun MatnNegarApp() {
         }
         try {
             val loaded = repository.loadOrCreate()
+            val storedSettings = repository.settings().associate { it.key to it.value }
+            fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 16f
+            lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
             document = loaded
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
@@ -187,6 +194,7 @@ private fun MatnNegarApp() {
                                 }
                             }, enabled = redo.isNotEmpty() && document != null) { Text("بازانجام") }
                             Button(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) { Text("ذخیره") }
+                            OutlinedButton(onClick = { showSettings = true }) { Text("تنظیمات") }
                             OutlinedButton(
                                 onClick = {
                                     val current = document ?: return@OutlinedButton
@@ -258,7 +266,7 @@ private fun MatnNegarApp() {
                             onValueChange = ::recordEdit,
                             enabled = document != null,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                            textStyle = TextStyle(fontSize = 16.sp, textAlign = TextAlign.Start),
+                            textStyle = TextStyle(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
                             label = { Text("متن سند") }
                         )
                     } else {
@@ -269,6 +277,31 @@ private fun MatnNegarApp() {
                 }
             }
         }
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("تنظیمات نمایش") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("اندازه قلم: ${fontSize.toInt()}")
+                    Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
+                    Text("فاصله خطوط: ${"%.1f".format(lineSpacing)}")
+                    Slider(value = lineSpacing, onValueChange = { lineSpacing = it }, valueRange = 1.0f..2.2f)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        repository.saveSetting("settings.font_size", fontSize.toString())
+                        repository.saveSetting("settings.line_height", lineSpacing.toString())
+                    }
+                    showSettings = false
+                }) { Text("ذخیره تنظیمات") }
+            },
+            dismissButton = { TextButton(onClick = { showSettings = false }) { Text("انصراف") } }
+        )
     }
 
     if (showHistory) {
