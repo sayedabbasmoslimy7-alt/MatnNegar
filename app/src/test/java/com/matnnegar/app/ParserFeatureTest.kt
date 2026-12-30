@@ -69,4 +69,21 @@ class ParserFeatureTest {
         assertEquals(null, FindReplaceEngine.compile("(", true, false, false))
     }
 
+    @Test fun selectionEngineSelectsPersianWordsAndCurrentLine() {
+        val source = "سلام دنیا\\nHello world"
+        val word = SelectionEngine.selectWord(source, 2)
+        assertEquals("سلام", source.substring(word.min, word.max))
+        val line = SelectionEngine.selectLine(source, 8)
+        assertEquals("سلام دنیا", source.substring(line.min, line.max))
+    }
+
+    @Test fun selectionEngineExpandsAndContractsInMultipleSteps() {
+        val source = "one two three"
+        val first = SelectionEngine.selectWord(source, 1)
+        val expanded = SelectionEngine.expand(source, first)
+        assertEquals("one two", source.substring(expanded.min, expanded.max))
+        val contracted = SelectionEngine.contract(source, expanded)
+        assertEquals("two", source.substring(contracted.min, contracted.max))
+    }
+
 }
