@@ -22,4 +22,9 @@ class DocumentRepository(private val dao: DocumentDao) {
 
     suspend fun importLegacyDocuments(documents: List<DocumentEntity>): Int =
         dao.insertLegacyIfAbsent(documents).count { it != -1L }
+
+    suspend fun importLegacyRevisions(revisions: List<DocumentRevisionEntity>): Int =
+        dao.insertLegacyRevisions(revisions).count { it != -1L }
+
+    suspend fun revisions(documentId: String): List<DocumentRevisionEntity> = dao.revisions(documentId)
 }
