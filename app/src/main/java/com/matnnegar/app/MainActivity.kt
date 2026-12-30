@@ -358,10 +358,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
                 val saveIsCurrent = editVersion == versionAtSave
                 saved = saveIsCurrent
-                if (saveIsCurrent) {
-                    undo.clear()
-                    redo.clear()
-                } else {
+                if (!saveIsCurrent) {
                     scope.launch {
                         delay(500)
                         persistSnapshot()
@@ -456,15 +453,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!focusMode) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("حالت تمرکز", fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { focusMode = false }) { Text("خروج") }
+                    if (focusMode) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { focusMode = false }) { Text("خروج از حالت تمرکز") }
                         }
                     }
                     startupWarning?.let { warning ->
