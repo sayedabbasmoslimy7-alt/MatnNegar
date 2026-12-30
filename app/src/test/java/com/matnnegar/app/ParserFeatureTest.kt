@@ -42,6 +42,9 @@ class ParserFeatureTest {
         val cells = TableParser.parseCells("| left\\|right | next |", 20)
         assertEquals(listOf("left|right", "next"), cells.map { it.text })
         assertEquals(22, cells.first().start)
+        assertEquals(33, cells.first().end)
+        assertEquals(36, cells[1].start)
+        assertEquals(40, cells[1].end)
     }
 
     @Test fun codeBoxesDoNotParseTreeSyntaxInsideCode() {
