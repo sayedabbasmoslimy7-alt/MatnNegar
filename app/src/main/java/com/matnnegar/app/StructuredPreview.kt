@@ -144,7 +144,7 @@ private fun TablePreview(table: ParsedTable) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
     val explicitAverage = weights.filterNotNull().takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
-    val resolvedWeights = (0 until columnCount).map { weights.getOrNull(it) ?: explicitAverage }
+    val resolvedWeights = (0 until columnCount).map { weights.getOrNull(it)?.toFloat() ?: explicitAverage }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             table.header.forEachIndexed { index, cell ->
