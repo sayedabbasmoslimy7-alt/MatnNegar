@@ -103,6 +103,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showFindReplace by remember { mutableStateOf(false) }
     var showUserMessages by remember { mutableStateOf(false) }
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var pendingDeleteDocument by remember { mutableStateOf<DocumentEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
     var userMessageResults by remember { mutableStateOf<List<Pair<DocumentEntity, ParsedMessage>>>(emptyList()) }
@@ -599,6 +600,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
+                                if (item.id != document?.id) {
+                                    TextButton(onClick = { pendingDeleteDocument = item }) { Text("حذف") }
+                                }
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
@@ -689,6 +693,26 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 }
             },
             confirmButton = { TextButton(onClick = { showUserMessages = false }) { Text("بستن") } }
+        )
+    }
+
+    pendingDeleteDocument?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteDocument = null },
+            title = { Text("حذف سند") },
+            text = { Text("سند «${target.title}» و تاریخچه آن حذف شود؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        repository.deleteDocument(target.id)
+                        documentList = repository.allDocuments()
+                        pendingDeleteDocument = null
+                    }
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteDocument = null }) { Text("انصراف") }
+            }
         )
     }
 
