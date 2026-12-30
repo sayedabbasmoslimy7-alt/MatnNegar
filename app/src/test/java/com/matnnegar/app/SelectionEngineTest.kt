@@ -16,6 +16,11 @@ class SelectionEngineTest {
     }
 
     @Test
+    fun keepsPersianHalfSpaceInsideTheSelectedWord() {
+        assertEquals(TextRange(0, 6), SelectionEngine.selectWord("می‌روم", 4))
+    }
+
+    @Test
     fun selectsWholeLineWithoutNewline() {
         assertEquals(TextRange(4, 7), SelectionEngine.selectLine("one\ntwo\nthree", 6))
     }
