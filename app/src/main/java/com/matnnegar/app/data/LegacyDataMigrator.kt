@@ -17,14 +17,14 @@ class LegacyDataMigrator(context: Context, private val repository: DocumentRepos
     private val settingsPrefs = context.getSharedPreferences("matnnegar_settings", Context.MODE_PRIVATE)
 
     suspend fun migrateDocumentsIfNeeded(): Int = withContext(Dispatchers.IO) {
-        if (markerPrefs.getBoolean(KEY_DOCUMENTS_MIGRATED, false)) return 0
+        if (markerPrefs.getBoolean(KEY_DOCUMENTS_MIGRATED, false)) return@withContext 0
 
         val raw = prefs.getString("documents", null)
         if (raw.isNullOrBlank()) {
             check(markerPrefs.edit().putBoolean(KEY_DOCUMENTS_MIGRATED, true).commit()) {
                 "Could not persist legacy migration marker"
             }
-            return 0
+            return@withContext 0
         }
 
         val array = JSONArray(raw)
