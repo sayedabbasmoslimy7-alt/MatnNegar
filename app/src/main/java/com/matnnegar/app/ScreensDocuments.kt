@@ -1374,7 +1374,7 @@ private fun buildBoxParts(
             if (!inChild) events.add(l.start to PreviewBlock.Link(l))
         }
     }
-    events.sortBy { it.first }
+    events.sortWith(compareBy<Pair<Int, PreviewBlock>> { if (it.second is PreviewBlock.TreeBlock) 0 else 1 }.thenBy { it.first })
 
     val result = mutableListOf<PreviewBlock>()
     var pos = start
