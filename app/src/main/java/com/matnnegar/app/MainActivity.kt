@@ -1001,6 +1001,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         FindReplaceDialog(
             source = draft.text,
             onDismiss = { showFindReplace = false },
+            onSelect = { start, end ->
+                draft = draft.copy(selection = TextRange(start, end))
+            },
             onReplace = { updated ->
                 recordEdit(TextFieldValue(updated, TextRange(updated.length)))
                 showFindReplace = false
