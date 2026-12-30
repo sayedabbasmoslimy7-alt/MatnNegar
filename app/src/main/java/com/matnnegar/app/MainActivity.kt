@@ -660,7 +660,14 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         )
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StructuredPreview(draft.text, collapsedBoxIds, ::toggleBoxCollapse)
+                            StructuredPreview(
+                                draft.text,
+                                collapsedBoxIds,
+                                ::toggleBoxCollapse
+                            ) { start, end ->
+                                draft = draft.copy(selection = TextRange(start, end))
+                                selectedPage = 0
+                            }
                         }
                     }
                 }
