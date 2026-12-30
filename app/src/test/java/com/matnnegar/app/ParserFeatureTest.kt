@@ -70,7 +70,7 @@ class ParserFeatureTest {
     }
 
     @Test fun selectionEngineSelectsPersianWordsAndCurrentLine() {
-        val source = "سلام دنیا\\nHello world"
+        val source = "سلام دنیا\nHello world"
         val word = SelectionEngine.selectWord(source, 2)
         assertEquals("سلام", source.substring(word.min, word.max))
         val line = SelectionEngine.selectLine(source, 8)
@@ -103,7 +103,7 @@ class ParserFeatureTest {
     }
 
     @Test fun editorTransformationKeepsSourceOffsetsAcrossMixedDirectionsAndLineNumbers() {
-        val source = "سلام English\\nA --> B"
+        val source = "سلام English\nA --> B"
         val transformed = SyntaxLtrTransformation(emptyList(), showLineNumbers = true)
             .filter(androidx.compose.ui.text.AnnotatedString(source))
         for (offset in 0..source.length) {
