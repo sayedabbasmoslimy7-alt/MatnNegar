@@ -35,6 +35,7 @@ object TextParser {
                         depth = closed.depth,
                         startOffset = closed.start,
                         endOffset = i + 3,
+                        contentEndOffset = i,
                         titleEndOffset = closed.titleEnd,
                         rawBody = source.substring(closed.titleEnd, i),
                         children = emptyList(),
@@ -72,6 +73,7 @@ object TextParser {
                             depth = closed.depth,
                             startOffset = closed.start,
                             endOffset = i + 3,
+                            contentEndOffset = i,
                             titleEndOffset = closed.titleEnd,
                             rawBody = source.substring(closed.titleEnd, i),
                             children = closed.children.toList(),
@@ -100,6 +102,7 @@ object TextParser {
                 depth = closed.depth,
                 startOffset = closed.start,
                 endOffset = source.length,
+                contentEndOffset = source.length,
                 titleEndOffset = closed.titleEnd,
                 rawBody = source.substring(closed.titleEnd),
                 children = closed.children.toList(),
@@ -270,7 +273,18 @@ object TextParser {
             val newPath = path + name
             return TreeNode(name, children[name].orEmpty().distinct().map { build(it, newPath) })
         }
-        return (children.keys - allChildren).map { build(it, emptySet()) }
+        val roots = (children.keys - allChildren).toMutableList()
+        val visited = mutableSetOf<String>()
+        fun collect(name: String, path: Set<String>): TreeNode {
+            if (name in path) return TreeNode(name, emptyList())
+            visited.add(name)
+            return TreeNode(name, children[name].orEmpty().distinct().map { collect(it, path + name) })
+        }
+        val result = roots.map { collect(it, emptySet()) }.toMutableList()
+        children.keys.forEach { name ->
+            if (name !in visited) result += collect(name, emptySet())
+        }
+        return result
     }
 
     private fun lineOf(source: String, offset: Int): Int {

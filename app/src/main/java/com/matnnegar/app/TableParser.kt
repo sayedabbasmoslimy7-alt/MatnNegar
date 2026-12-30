@@ -14,31 +14,55 @@ object TableParser {
     fun isDivider(line: String): Boolean = DIVIDER.matches(line.trim())
 
     fun parseCells(line: String, lineStart: Int): List<ParsedTableCell> {
-        val t = line.trim()
-        val inner = t.substring(1, t.length - 1)
         val cells = mutableListOf<ParsedTableCell>()
         val sb = StringBuilder()
-        var cellStart = line.indexOf('|') + 1
-        var pos = cellStart
+        val charStarts = mutableListOf<Int>()
+        val charEnds = mutableListOf<Int>()
+        var pos = line.indexOf('|') + 1
+
+        fun finishCell(rawEnd: Int) {
+            cells.add(createCell(sb.toString(), charStarts, charEnds, rawEnd, lineStart))
+            sb.clear()
+            charStarts.clear()
+            charEnds.clear()
+        }
+
         while (pos < line.length - 1) {
             val c = line[pos]
             if (c == '\\' && pos + 1 < line.length - 1 && line[pos + 1] == '|') {
                 sb.append('|')
+                charStarts.add(pos)
+                charEnds.add(pos + 2)
                 pos += 2
                 continue
             }
             if (c == '|') {
-                cells.add(ParsedTableCell(sb.toString().trim(), cellStart, pos))
-                sb.clear()
-                cellStart = pos + 1
+                finishCell(pos)
                 pos++
                 continue
             }
             sb.append(c)
+            charStarts.add(pos)
+            charEnds.add(pos + 1)
             pos++
         }
-        cells.add(ParsedTableCell(sb.toString().trim(), cellStart, line.length - 1))
+        finishCell(line.length - 1)
         return cells
+    }
+
+    private fun createCell(
+        text: String,
+        charStarts: List<Int>,
+        charEnds: List<Int>,
+        rawEnd: Int,
+        lineStart: Int
+    ): ParsedTableCell {
+        val leading = text.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) text.length else it }
+        val trailing = text.indexOfLast { !it.isWhitespace() } + 1
+        val hasContent = leading < trailing
+        val start = if (hasContent) charStarts[leading] else rawEnd
+        val end = if (hasContent) charEnds[trailing - 1] else rawEnd
+        return ParsedTableCell(text.trim(), lineStart + start, lineStart + end)
     }
 
     fun parse(source: String): List<ParsedTable> {

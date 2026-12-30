@@ -25,7 +25,8 @@ data class ParsedBox(
     val rawBody: String,
     val children: List<ParsedBox>,
     val isCode: Boolean = false,
-    val language: String? = null
+    val language: String? = null,
+    val contentEndOffset: Int = endOffset
 )
 
 data class ParsedMessage(
@@ -97,7 +98,9 @@ data class SearchHit(
     val documentId: String,
     val documentTitle: String,
     val snippet: String,
-    val offset: Int
+    val offset: Int,
+    val matchEnd: Int = offset,
+    val query: String = ""
 )
 
 data class TreeNode(
