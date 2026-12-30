@@ -101,9 +101,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var showDocuments by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var showFindReplace by remember { mutableStateOf(false) }
+    var showUserMessages by remember { mutableStateOf(false) }
     var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
+    var userMessageResults by remember { mutableStateOf<List<Pair<DocumentEntity, ParsedMessage>>>(emptyList()) }
     var searchUseRegex by remember { mutableStateOf(false) }
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
     var fontSize by remember { mutableStateOf(14f) }
@@ -451,6 +453,41 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("پیام‌های کاربر") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                userMessageResults = repository.allDocuments().flatMap { item ->
+                                                    TextParser.parse(item.body).messages
+                                                        .filter { it.role == "user" }
+                                                        .map { item to it }
+                                                }
+                                                showUserMessages = true
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("یادداشت سریع") },
+                                        onClick = {
+                                            insertMenuExpanded = false
+                                            scope.launch {
+                                                persistSnapshot()
+                                                if (!saved) {
+                                                    startupWarning = "سند فعلی ذخیره نشد؛ ایجاد یادداشت سریع لغو شد."
+                                                    return@launch
+                                                }
+                                                val now = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(java.util.Date())
+                                                val created = repository.createDocument("یادداشت $now")
+                                                document = created
+                                                title = created.title
+                                                draft = TextFieldValue("", TextRange(0))
+                                                undo.clear()
+                                                redo.clear()
+                                                saved = true
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("جست‌وجوی اسناد") },
                                         onClick = {
                                             insertMenuExpanded = false
@@ -601,6 +638,52 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     }
                 }) { Text("سند جدید") }
             }
+        )
+    }
+
+    if (showUserMessages) {
+        AlertDialog(
+            onDismissRequest = { showUserMessages = false },
+            title = { Text("پیام‌های کاربر") },
+            text = {
+                if (userMessageResults.isEmpty()) {
+                    Text("در اسناد موجود پیامی با برچسب کاربر پیدا نشد.")
+                } else {
+                    LazyColumn {
+                        items(
+                            userMessageResults,
+                            key = { "${it.first.id}_${it.second.startOffset}" }
+                        ) { (sourceDocument, message) ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                Text(sourceDocument.title, fontWeight = FontWeight.Bold)
+                                Text(message.content.take(160), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        persistSnapshot()
+                                        if (!saved) {
+                                            startupWarning = "سند فعلی ذخیره نشد؛ جابه‌جایی انجام نشد."
+                                            return@launch
+                                        }
+                                        val selected = repository.find(sourceDocument.id) ?: return@launch
+                                        document = selected
+                                        title = selected.title
+                                        draft = TextFieldValue(
+                                            selected.body,
+                                            TextRange(message.startOffset, message.endOffset)
+                                        )
+                                        selectedPage = 0
+                                        undo.clear()
+                                        redo.clear()
+                                        saved = true
+                                        showUserMessages = false
+                                    }
+                                }) { Text("رفتن به پیام") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showUserMessages = false }) { Text("بستن") } }
         )
     }
 
