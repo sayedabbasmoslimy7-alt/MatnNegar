@@ -31,8 +31,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.awaitEachGesture
 import androidx.compose.ui.input.pointer.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -892,7 +892,6 @@ private fun EditorTab(
         editorVisualTransformation.filter(AnnotatedString(body.text)).offsetMapping
     }
     val latestOffsetMapping by rememberUpdatedState(editorOffsetMapping)
-    val multiTapSlopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
 
     Column(
         Modifier
@@ -983,7 +982,7 @@ private fun EditorTab(
                 .weight(1f)
                 .fillMaxWidth()
                 .imePadding()
-                .pointerInput(multiTapSlopPx) {
+                .pointerInput(body.text, editorVisualTransformation) {
                     var tapCount = 0
                     var lastTapTime = 0L
                     var lastTapPosition = Offset.Zero
@@ -1005,6 +1004,7 @@ private fun EditorTab(
                         var movedBeyondSlop = false
                         var released = false
                         var releasePosition = down.position
+                        var releaseChange: PointerInputChange? = null
 
                         while (!released) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -1046,6 +1046,7 @@ private fun EditorTab(
                             }
                             if (change.changedToUpIgnoreConsumed()) {
                                 releasePosition = change.position
+                                releaseChange = change
                                 released = true
                             }
                         }
@@ -1071,6 +1072,7 @@ private fun EditorTab(
                             lastTapOffset = offset
                             when (tapCount) {
                                 3 -> {
+                                    releaseChange?.consume()
                                     val text = latestBody.text
                                     val lineStart = text.lastIndexOf('\\n', offset - 1) + 1
                                     val nextBreak = text.indexOf('\\n', offset)
@@ -1082,6 +1084,7 @@ private fun EditorTab(
                                     )
                                 }
                                 4 -> {
+                                    releaseChange?.consume()
                                     latestOnBody(
                                         latestBody.copy(
                                             selection = TextRange(0, latestBody.text.length)
