@@ -4,15 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -30,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,9 +65,10 @@ private fun MatnNegarApp() {
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
     val scope = rememberCoroutineScope()
     var document by remember { mutableStateOf<DocumentEntity?>(null) }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(TextFieldValue("")) }
     var title by remember { mutableStateOf("متن‌نگار") }
     var selectedPage by remember { mutableStateOf(0) }
+    var insertMenuExpanded by remember { mutableStateOf(false) }
     val undo = remember { mutableStateListOf<String>() }
     val redo = remember { mutableStateListOf<String>() }
     var saved by remember { mutableStateOf(true) }
@@ -73,14 +79,34 @@ private fun MatnNegarApp() {
         val loaded = repository.loadOrCreate()
         document = loaded
         title = loaded.title
-        draft = loaded.body
+        draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
+    }
+
+    fun recordEdit(value: TextFieldValue) {
+        if (value.text != draft.text) {
+            undo.add(draft.text)
+            if (undo.size > 100) undo.removeAt(0)
+            redo.clear()
+            editVersion++
+            saved = false
+        }
+        draft = value
+    }
+
+    fun insertTemplate(template: String, cursorInTemplate: Int = template.length) {
+        val start = draft.selection.min.coerceIn(0, draft.text.length)
+        val end = draft.selection.max.coerceIn(start, draft.text.length)
+        val updatedText = draft.text.substring(0, start) + template + draft.text.substring(end)
+        val cursor = (start + cursorInTemplate).coerceIn(0, updatedText.length)
+        recordEdit(TextFieldValue(updatedText, TextRange(cursor)))
+        insertMenuExpanded = false
     }
 
     suspend fun persistSnapshot() {
         saveMutex.withLock {
             val current = document ?: return@withLock
             val versionAtSave = editVersion
-            val snapshot = current.copy(title = title, body = draft)
+            val snapshot = current.copy(title = title, body = draft.text)
             try {
                 repository.save(snapshot)
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
@@ -93,7 +119,7 @@ private fun MatnNegarApp() {
         }
     }
 
-    LaunchedEffect(draft, title, document?.id) {
+    LaunchedEffect(draft.text, title, document?.id) {
         if (document == null) return@LaunchedEffect
         saved = false
         delay(1200)
@@ -116,32 +142,90 @@ private fun MatnNegarApp() {
                     if (selectedPage == 0) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
-                                if (undo.isNotEmpty()) { redo.add(draft); draft = undo.removeAt(undo.lastIndex) }
-                            }, enabled = undo.isNotEmpty()) { Text("برگشت") }
-                            OutlinedButton(onClick = {
-                                if (redo.isNotEmpty()) { undo.add(draft); draft = redo.removeAt(redo.lastIndex) }
-                            }, enabled = redo.isNotEmpty()) { Text("بازانجام") }
-                            Button(onClick = { scope.launch { persistSnapshot() } }) { Text("ذخیره") }
-                        }
-                        TextField(
-                            value = draft,
-                            onValueChange = { value ->
-                                if (value != draft) {
-                                    undo.add(draft)
-                                    if (undo.size > 100) undo.removeAt(0)
-                                    redo.clear()
-                                    draft = value
+                                if (undo.isNotEmpty()) {
+                                    redo.add(draft.text)
+                                    val restored = undo.removeAt(undo.lastIndex)
+                                    draft = TextFieldValue(restored, TextRange(restored.length))
                                     editVersion++
                                     saved = false
                                 }
-                            },
+                            }, enabled = undo.isNotEmpty()) { Text("برگشت") }
+                            OutlinedButton(onClick = {
+                                if (redo.isNotEmpty()) {
+                                    undo.add(draft.text)
+                                    val restored = redo.removeAt(redo.lastIndex)
+                                    draft = TextFieldValue(restored, TextRange(restored.length))
+                                    editVersion++
+                                    saved = false
+                                }
+                            }, enabled = redo.isNotEmpty()) { Text("بازانجام") }
+                            Button(onClick = { scope.launch { persistSnapshot() } }) { Text("ذخیره") }
+                            Box {
+                                OutlinedButton(onClick = { insertMenuExpanded = true }) { Text("+") }
+                                DropdownMenu(
+                                    expanded = insertMenuExpanded,
+                                    onDismissRequest = { insertMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("جعبه خالی") },
+                                        onClick = {
+                                            val snippet = "\\"\\"\\"[عنوان]\n\n\\"\\"\\""
+                                            insertTemplate(snippet, snippet.indexOf("\n") + 1)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("جعبه کد (Python)") },
+                                        onClick = {
+                                            val snippet = "\\"\\"\\"[python]\n\n\\"\\"\\""
+                                            insertTemplate(snippet, snippet.indexOf("\n") + 1)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("پیام کاربر") },
+                                        onClick = {
+                                            val snippet = "[کاربر]\n\n[/کاربر]"
+                                            insertTemplate(snippet, snippet.indexOf("\n") + 1)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("پیام برنامه") },
+                                        onClick = {
+                                            val snippet = "[برنامه]\n\n[/برنامه]"
+                                            insertTemplate(snippet, snippet.indexOf("\n") + 1)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("پیوند") },
+                                        onClick = { insertTemplate("پیوند[متن نمایشی](https://example.com)") }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("یال درختی") },
+                                        onClick = { insertTemplate("والد --> فرزند") }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("جدول دو ستونی") },
+                                        onClick = {
+                                            val snippet = "| ستون ۱ | ستون ۲ |\n---\n| سلول ۱ | سلول ۲ |"
+                                            insertTemplate(snippet)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("خط جداکننده") },
+                                        onClick = { insertTemplate("---") }
+                                    )
+                                }
+                            }
+                        }
+                        TextField(
+                            value = draft,
+                            onValueChange = ::recordEdit,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, textAlign = TextAlign.Start),
+                            textStyle = TextStyle(fontSize = 16.sp, textAlign = TextAlign.Start),
                             label = { Text("متن سند") }
                         )
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StructuredPreview(draft)
+                            StructuredPreview(draft.text)
                         }
                     }
                 }
