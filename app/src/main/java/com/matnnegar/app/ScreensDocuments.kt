@@ -20,6 +20,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -390,10 +394,21 @@ fun EditorScreen(
     val allLinks = parsed.links.size
     val allTables = parsed.tables.size
     val imeVisible = WindowInsets.isImeVisible
+    var chromeCollapsed by remember { mutableStateOf(false) }
+    val editorScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && kotlin.math.abs(available.y) > 3f) {
+                    chromeCollapsed = available.y < 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
-            if (!focusMode && !imeVisible) {
+            if (!focusMode && !imeVisible && !chromeCollapsed) {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -577,8 +592,8 @@ fun EditorScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHost) }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (!focusMode && !imeVisible) {
+        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(editorScrollConnection)) {
+            if (!focusMode && !imeVisible && !chromeCollapsed) {
                 TabRow(selectedTabIndex = tab.coerceIn(0, 1)) {
                     Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("ویرایشگر") })
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("پیش‌نمایش") })
@@ -664,7 +679,8 @@ fun EditorScreen(
                         onAddMenuOpen = { addMenuOpen = it },
                         onInsert = { insertAtCursor(it) },
                         showLineNumbers = showLineNumbers,
-                        imeVisible = imeVisible
+                        imeVisible = imeVisible,
+                        chromeCollapsed = chromeCollapsed
                     )
                     1 -> PreviewTab(
                         source = body.text,
@@ -685,7 +701,7 @@ fun EditorScreen(
                 }
             }
 
-            if (!focusMode && !imeVisible) {
+            if (!focusMode && !imeVisible && !chromeCollapsed) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -848,14 +864,15 @@ private fun EditorTab(
     onAddMenuOpen: (Boolean) -> Unit,
     onInsert: (String) -> Unit,
     showLineNumbers: Boolean,
-    imeVisible: Boolean
+    imeVisible: Boolean,
+    chromeCollapsed: Boolean
 ) {
     Column(
         Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        if (!focusMode && !imeVisible) {
+        if (!focusMode && !imeVisible && !chromeCollapsed) {
             OutlinedTextField(
                 value = title,
                 onValueChange = onTitle,
