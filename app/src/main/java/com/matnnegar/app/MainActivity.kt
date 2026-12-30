@@ -682,6 +682,13 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text("کپی کل متن") },
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(draft.text))
+                                            insertMenuExpanded = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text("انتخاب همه متن") },
                                         onClick = {
                                             draft = draft.copy(selection = TextRange(0, draft.text.length))
