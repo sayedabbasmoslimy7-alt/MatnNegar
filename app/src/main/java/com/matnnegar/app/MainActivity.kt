@@ -1041,7 +1041,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         items(searchResults, key = { it.documentId }) { hit ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                 Text(hit.documentTitle.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
-                                Text(hit.snippet, style = MaterialTheme.typography.bodySmall)
+                                Text(hit.snippet.ifBlank { "مطابقت در عنوان سند" }, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = {
                                     scope.launch {
                                         persistSnapshot()
