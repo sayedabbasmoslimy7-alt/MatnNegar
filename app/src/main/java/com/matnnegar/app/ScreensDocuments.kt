@@ -301,8 +301,15 @@ fun EditorScreen(
             body = body.text,
             updated = System.currentTimeMillis()
         )
-        store.saveDocument(updated)
-        if (!silent) scope.launch { snackbarHost.showSnackbar("ذخیره شد") }
+        runCatching { store.saveDocument(updated) }
+            .onSuccess {
+                undoStack.clear()
+                redoStack.clear()
+                if (!silent) scope.launch { snackbarHost.showSnackbar("ذخیره شد") }
+            }
+            .onFailure {
+                if (!silent) scope.launch { snackbarHost.showSnackbar("ذخیره ناموفق") }
+            }
     }
 
     val hasUnsaved = body.text != doc.body || title != doc.title
@@ -571,10 +578,9 @@ fun EditorScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (!focusMode) {
-                TabRow(selectedTabIndex = tab) {
-                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("ویرایش") })
+                TabRow(selectedTabIndex = tab.coerceIn(0, 1)) {
+                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("ویرایشگر") })
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("پیش‌نمایش") })
-                    Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("تاریخچه") })
                 }
             }
 
@@ -673,18 +679,6 @@ fun EditorScreen(
                             onClearHighlight()
                         },
                         onJumpToEditor = { s, e -> jumpToOffset(s, e) }
-                    )
-                    2 -> HistoryTab(
-                        store = store,
-                        docId = docId,
-                        currentTitle = title,
-                        currentBody = body.text,
-                        onRestore = { rev ->
-                            snapshot()
-                            title = rev.title
-                            body = TextFieldValue(rev.body)
-                            tab = 0
-                        }
                     )
                 }
             }
@@ -1918,40 +1912,6 @@ private fun ProgramMessage(content: String, highlighted: Boolean, onClick: () ->
         horizontalArrangement = Arrangement.Start
     ) {
         Text(content, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun HistoryTab(
-    store: LocalStore,
-    docId: String,
-    currentTitle: String,
-    currentBody: String,
-    onRestore: (TfRevision) -> Unit
-) {
-    var refresh by remember { mutableStateOf(0) }
-    val revs = remember(refresh) { store.revisions(docId) }
-    if (revs.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("هنوز نسخه‌ای ذخیره نشده", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(revs, key = { it.id }) { rev ->
-            val date = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(rev.timestamp))
-            val isCurrent = rev.title == currentTitle && rev.body == currentBody
-            Card(colors = CardDefaults.cardColors(containerColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(rev.title + if (isCurrent) " (فعلی)" else "", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(date, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(rev.body.take(60).replace('\n', ' '), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                    }
-                    TextButton(onClick = { onRestore(rev); refresh++ }) { Text("بازیابی") }
-                }
-            }
-        }
     }
 }
 
