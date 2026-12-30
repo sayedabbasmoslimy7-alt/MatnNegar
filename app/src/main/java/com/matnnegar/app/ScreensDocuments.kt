@@ -1229,7 +1229,7 @@ private sealed class PreviewBlock {
 }
 
 private fun scanTreeEdges(source: String, codeRanges: List<Pair<Int, Int>>): List<TreeEdge> {
-    val regex = Regex("""^\s*(.+?)\s*-->\s*(.+?)\s*$""")
+    val regex = Regex("""^\\s*(.+?)\\s*>\\s*(.+?)\\s*$""")
     val result = mutableListOf<TreeEdge>()
     var pos = 0
     while (pos <= source.length) {
@@ -2053,65 +2053,109 @@ private fun TreeBlockView(
     val roots = remember(edges) { TextParser.treeRoots(edges) }
     val clipboard = LocalClipboardManager.current
     val highlighted = highlight != null && highlight.start <= spanEnd && highlight.end >= spanStart
+    var outputMode by remember(edges) { mutableIntStateOf(0) }
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        roots.forEach { root ->
-            TreeRootNode(
-                node = root,
-                indent = 0,
-                clipboard = clipboard,
-                highlighted = highlighted,
-                onJumpToEditor = { onJumpToEditor(spanStart, spanEnd) }
-            )
-        }
-    }
-}
+    val plainOutput = remember(roots) { treeToIndentedText(roots) }
+    val branchOutput = remember(roots) { treeToBranchText(roots) }
+    val activeOutput = if (outputMode == 0) plainOutput else branchOutput
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TreeRootNode(
-    node: TreeNode,
-    indent: Int,
-    clipboard: androidx.compose.ui.platform.ClipboardManager,
-    highlighted: Boolean,
-    onJumpToEditor: () -> Unit
-) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                    else Color.Transparent
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { outputMode = 0 }, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                Icons.Default.FormatListBulleted,
+                                contentDescription = "خروجی متنی درخت",
+                                tint = if (outputMode == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { outputMode = 1 }, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                Icons.Default.AccountTree,
+                                contentDescription = "خروجی شاخه‌ای درخت",
+                                tint = if (outputMode == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { clipboard.setText(AnnotatedString(activeOutput)) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, "کپی خروجی درخت", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Text(
+                        "Mermaid",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = activeOutput,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            else Color.Transparent
+                        )
+                        .combinedClickable(
+                            onClick = { onJumpToEditor(spanStart, spanEnd) },
+                            onLongClick = { clipboard.setText(AnnotatedString(activeOutput)) }
+                        )
+                        .padding(vertical = 4.dp),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Start
                 )
-                .padding(start = (indent * 16).dp, top = 2.dp, bottom = 2.dp)
-                .combinedClickable(
-                    onClick = { onJumpToEditor() },
-                    onLongClick = { clipboard.setText(AnnotatedString(nodeToText(node))) }
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(if (indent == 0) "•" else "↳", color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(6.dp))
-            Text(node.name, fontWeight = if (indent == 0) FontWeight.Bold else FontWeight.Normal)
-        }
-        node.children.forEach {
-            TreeRootNode(it, indent + 1, clipboard, highlighted, onJumpToEditor)
+            }
         }
     }
 }
 
-private fun nodeToText(node: TreeNode): String = buildString {
-    append(node.name)
-    if (node.children.isNotEmpty()) {
-        append("\n")
-        node.children.forEachIndexed { i, child ->
-            append("  ")
-            append(child.name)
-            if (i < node.children.size - 1) append("\n")
+private fun treeToIndentedText(roots: List<TreeNode>): String = buildString {
+    fun appendNode(node: TreeNode, depth: Int) {
+        append(">".repeat(depth))
+        if (depth > 0) append(" ")
+        append(node.name)
+        append('\n')
+        node.children.forEach { appendNode(it, depth + 1) }
+    }
+    roots.forEach { appendNode(it, 0) }
+}.trimEnd()
+
+private fun treeToBranchText(roots: List<TreeNode>): String = buildString {
+    fun appendNode(node: TreeNode, prefix: String, isLast: Boolean, isRoot: Boolean) {
+        if (isRoot) {
+            append(node.name)
+            append('\n')
+        } else {
+            append(prefix)
+            append(if (isLast) "└── " else "├── ")
+            append(node.name)
+            append('\n')
+        }
+        val childPrefix = if (isRoot) "" else prefix + if (isLast) "    " else "│   "
+        node.children.forEachIndexed { index, child ->
+            appendNode(child, childPrefix, index == node.children.lastIndex, false)
         }
     }
-}
+    roots.forEachIndexed { index, root ->
+        if (index > 0) append('\n')
+        appendNode(root, "", true, true)
+    }
+}.trimEnd()
 
 @Composable
 private fun UserBubble(content: String, highlighted: Boolean, onClick: () -> Unit) {
