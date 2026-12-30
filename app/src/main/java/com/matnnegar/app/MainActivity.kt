@@ -73,7 +73,7 @@ private fun MatnNegarApp() {
         val loaded = repository.loadOrCreate()
         document = loaded
         title = loaded.title
-        draft = loaded.body
+        draftValue = TextFieldValue(loaded.body)
     }
 
     suspend fun persistSnapshot() {
@@ -116,10 +116,10 @@ private fun MatnNegarApp() {
                     if (selectedPage == 0) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
-                                if (undo.isNotEmpty()) { redo.add(draft); draft = undo.removeAt(undo.lastIndex) }
+                                if (undo.isNotEmpty()) { redo.add(draft); draftValue = TextFieldValue(undo.removeAt(undo.lastIndex)) }
                             }, enabled = undo.isNotEmpty()) { Text("برگشت") }
                             OutlinedButton(onClick = {
-                                if (redo.isNotEmpty()) { undo.add(draft); draft = redo.removeAt(redo.lastIndex) }
+                                if (redo.isNotEmpty()) { undo.add(draft); draftValue = TextFieldValue(redo.removeAt(redo.lastIndex)) }
                             }, enabled = redo.isNotEmpty()) { Text("بازانجام") }
                             Button(onClick = { scope.launch { persistSnapshot() } }) { Text("ذخیره") }
                         }
@@ -130,7 +130,7 @@ private fun MatnNegarApp() {
                                     undo.add(draft)
                                     if (undo.size > 100) undo.removeAt(0)
                                     redo.clear()
-                                    draft = value
+                                    draftValue = value
                                     editVersion++
                                     saved = false
                                 }
