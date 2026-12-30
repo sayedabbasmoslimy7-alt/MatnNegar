@@ -87,10 +87,16 @@ private fun MatnNegarApp() {
         } catch (_: Exception) {
             startupWarning = "بخشی از اطلاعات قدیمی منتقل نشد؛ نسخه قدیمی اطلاعات محفوظ است و مهاجرت در اجرای بعدی دوباره تلاش می‌شود."
         }
-        val loaded = repository.loadOrCreate()
-        document = loaded
-        title = loaded.title
-        draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
+        try {
+            val loaded = repository.loadOrCreate()
+            document = loaded
+            title = loaded.title
+            draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            startupWarning = "پایگاه داده در دسترس نیست؛ برای جلوگیری از ازدست‌رفتن نوشته‌ها، ویرایش تا بازیابی ذخیره‌سازی غیرفعال است. اطلاعات قدیمی حذف نشده‌اند."
+        }
     }
 
     fun recordEdit(value: TextFieldValue) {
@@ -148,7 +154,7 @@ private fun MatnNegarApp() {
                     startupWarning?.let { warning ->
                         Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
+                    TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
                     TabRow(selectedTabIndex = selectedPage) {
                         Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
                         Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
@@ -163,7 +169,7 @@ private fun MatnNegarApp() {
                                     editVersion++
                                     saved = false
                                 }
-                            }, enabled = undo.isNotEmpty()) { Text("برگشت") }
+                            }, enabled = undo.isNotEmpty() && document != null) { Text("برگشت") }
                             OutlinedButton(onClick = {
                                 if (redo.isNotEmpty()) {
                                     undo.add(draft.text)
@@ -172,10 +178,10 @@ private fun MatnNegarApp() {
                                     editVersion++
                                     saved = false
                                 }
-                            }, enabled = redo.isNotEmpty()) { Text("بازانجام") }
-                            Button(onClick = { scope.launch { persistSnapshot() } }) { Text("ذخیره") }
+                            }, enabled = redo.isNotEmpty() && document != null) { Text("بازانجام") }
+                            Button(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) { Text("ذخیره") }
                             Box {
-                                OutlinedButton(onClick = { insertMenuExpanded = true }) { Text("+") }
+                                OutlinedButton(onClick = { insertMenuExpanded = true }, enabled = document != null) { Text("+") }
                                 DropdownMenu(
                                     expanded = insertMenuExpanded,
                                     onDismissRequest = { insertMenuExpanded = false }
@@ -233,6 +239,7 @@ private fun MatnNegarApp() {
                         TextField(
                             value = draft,
                             onValueChange = ::recordEdit,
+                            enabled = document != null,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             textStyle = TextStyle(fontSize = 16.sp, textAlign = TextAlign.Start),
                             label = { Text("متن سند") }
