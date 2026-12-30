@@ -1,11 +1,13 @@
 package com.matnnegar.app
 
 import android.os.Bundle
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import org.json.JSONArray
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -73,6 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -321,6 +326,31 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             val array = JSONArray(raw)
             (0 until array.length()).map { array.getString(it) }.toSet()
         }.getOrDefault(emptySet())
+    }
+
+    val latestSnapshot by rememberUpdatedState(document?.copy(title = title, body = draft.text))
+    val latestSaved by rememberUpdatedState(saved)
+    DisposableEffect(Unit) {
+        onDispose {
+            val snapshot = latestSnapshot
+            if (snapshot != null && !latestSaved) {
+                runBlocking(Dispatchers.IO) {
+                    runCatching { repository.save(snapshot) }
+                }
+            }
+        }
+    }
+
+    BackHandler {
+        if (selectedPage == 1) {
+            selectedPage = 0
+        } else {
+            scope.launch {
+                persistSnapshot()
+                if (saved) (context as? Activity)?.finish()
+                else startupWarning = "ذخیره انجام نشد؛ برنامه بسته نشد تا نوشته‌های شما محفوظ بماند."
+            }
+        }
     }
 
     val selectionModifier = rememberMultiStageTextSelectionModifier(
