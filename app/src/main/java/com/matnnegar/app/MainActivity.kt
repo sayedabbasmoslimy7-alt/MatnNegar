@@ -113,8 +113,17 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
     var blueNight by remember { mutableStateOf(false) }
+    var systemTheme by remember { mutableStateOf(false) }
+    var autoNight by remember { mutableStateOf(false) }
+    var showLineNumbers by remember { mutableStateOf(false) }
     var editVersion by remember { mutableStateOf(0L) }
     val saveMutex = remember { Mutex() }
+    val editorCodeRanges = remember(draft.text) {
+        TextParser.parse(draft.text).allBoxes.filter { it.isCode }.map { it.startOffset to it.endOffset }
+    }
+    val editorTransformation = remember(editorCodeRanges, showLineNumbers) {
+        SyntaxLtrTransformation(editorCodeRanges, showLineNumbers)
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -187,8 +196,18 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             fontSize = storedSettings["settings.font_size"]?.toFloatOrNull() ?: 14f
             lineSpacing = storedSettings["settings.line_height"]?.toFloatOrNull() ?: 1.4f
             val savedTheme = storedSettings["theme.theme"] ?: "dark"
-            blueNight = savedTheme.equals("blue-night", ignoreCase = true)
-            darkTheme = !savedTheme.equals("light", ignoreCase = true)
+            blueNight = savedTheme.equals("blue-night", ignoreCase = true) || savedTheme.equals("blue_night", ignoreCase = true)
+            systemTheme = savedTheme.equals("system", ignoreCase = true)
+            autoNight = savedTheme.equals("auto", ignoreCase = true) ||
+                storedSettings["settings.auto_night"]?.toBooleanStrictOrNull() == true
+            showLineNumbers = storedSettings["settings.show_line_numbers"]?.toBooleanStrictOrNull() ?: false
+            darkTheme = when {
+                systemTheme -> true
+                autoNight -> java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 22 ||
+                    java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 6
+                blueNight -> true
+                else -> !savedTheme.equals("light", ignoreCase = true)
+            }
             document = loaded
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
@@ -269,8 +288,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         persistSnapshot()
     }
 
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     MaterialTheme(
         colorScheme = when {
+            systemTheme -> if (systemDark) darkColorScheme() else lightColorScheme()
+            autoNight -> if (darkTheme) darkColorScheme() else lightColorScheme()
             blueNight -> darkColorScheme(
                 primary = Color(0xFF90CAF9),
                 secondary = Color(0xFF80CBC4),
@@ -551,6 +573,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                             enabled = document != null,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             textStyle = TextStyle(fontSize = fontSize.sp, lineHeight = (fontSize * lineSpacing).sp, textAlign = TextAlign.Start),
+                            visualTransformation = editorTransformation,
                             label = { Text("متن سند") }
                         )
                     } else {
@@ -788,9 +811,23 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { blueNight = false; darkTheme = true }) { Text("تاریک") }
-                        OutlinedButton(onClick = { blueNight = false; darkTheme = false }) { Text("روشن") }
-                        OutlinedButton(onClick = { blueNight = true; darkTheme = true }) { Text("آبی شبانه") }
+                        OutlinedButton(onClick = { systemTheme = false; autoNight = false; blueNight = false; darkTheme = true }) { Text("تاریک") }
+                        OutlinedButton(onClick = { systemTheme = false; autoNight = false; blueNight = false; darkTheme = false }) { Text("روشن") }
+                        OutlinedButton(onClick = { systemTheme = false; autoNight = false; blueNight = true; darkTheme = true }) { Text("آبی شبانه") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { systemTheme = true; autoNight = false; blueNight = false }) { Text("سیستم") }
+                        OutlinedButton(onClick = {
+                            autoNight = true
+                            systemTheme = false
+                            blueNight = false
+                            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                            darkTheme = hour >= 22 || hour < 6
+                        }) { Text("شب خودکار") }
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = showLineNumbers, onCheckedChange = { showLineNumbers = it })
+                        Text("نمایش شماره خطوط")
                     }
                     Text("اندازه قلم: ${fontSize.toInt()}")
                     Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..28f)
@@ -815,7 +852,15 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     scope.launch {
                         repository.saveSetting("settings.font_size", fontSize.toString())
                         repository.saveSetting("settings.line_height", lineSpacing.toString())
-                        repository.saveSetting("theme.theme", if (blueNight) "blue-night" else if (darkTheme) "dark" else "light")
+                        repository.saveSetting("theme.theme", when {
+                            systemTheme -> "system"
+                            autoNight -> "auto"
+                            blueNight -> "blue_night"
+                            darkTheme -> "dark"
+                            else -> "light"
+                        })
+                        repository.saveSetting("settings.auto_night", autoNight.toString())
+                        repository.saveSetting("settings.show_line_numbers", showLineNumbers.toString())
                     }
                     showSettings = false
                 }) { Text("ذخیره تنظیمات") }
