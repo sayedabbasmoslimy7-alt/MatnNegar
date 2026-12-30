@@ -17,7 +17,9 @@ class LegacyDataMigrator(context: Context, private val repository: DocumentRepos
 
         val raw = prefs.getString("documents", null)
         if (raw.isNullOrBlank()) {
-            markerPrefs.edit().putBoolean(KEY_DOCUMENTS_MIGRATED, true).commit()
+            check(markerPrefs.edit().putBoolean(KEY_DOCUMENTS_MIGRATED, true).commit()) {
+                "Could not persist legacy migration marker"
+            }
             return 0
         }
 
@@ -41,7 +43,7 @@ class LegacyDataMigrator(context: Context, private val repository: DocumentRepos
         val legacyRevisions = buildList {
             val allRevisions = prefs.all
             documents.forEach { document ->
-                val revisionJson = allRevisions["revisions_\${document.id}"] as? String ?: return@forEach
+                val revisionJson = allRevisions["revisions_${document.id}"] as? String ?: return@forEach
                 val revisions = JSONArray(revisionJson)
                 for (index in 0 until revisions.length()) {
                     val item = revisions.getJSONObject(index)
