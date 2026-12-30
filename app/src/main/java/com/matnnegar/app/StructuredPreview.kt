@@ -114,9 +114,8 @@ private fun BoxPreview(source: String, box: ParsedBox) {
                     BoxPreview(source, child)
                     cursor = maxOf(cursor, child.endOffset)
                 }
-                if (cursor < box.endOffset - 3) {
-                    val bodyEnd = (box.endOffset - 3).coerceAtLeast(cursor)
-                    if (bodyEnd > cursor) Text(source.substring(cursor, bodyEnd), fontSize = 15.sp)
+                if (cursor < box.contentEndOffset) {
+                    Text(source.substring(cursor, box.contentEndOffset), fontSize = 15.sp)
                 }
             }
         }

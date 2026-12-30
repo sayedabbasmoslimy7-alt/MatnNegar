@@ -15,6 +15,13 @@ class ParserFeatureTest {
         assertEquals(source, source.substring(parsed.boxes.first().startOffset, parsed.boxes.first().endOffset))
     }
 
+    @Test fun incompleteBoxesKeepTheirEntireBodyInPreviewRange() {
+        val source = """ + '"\"\"\"[draft]\nkeep all characters"' + """.trimIndent()
+        val box = TextParser.parse(source).boxes.single()
+        assertEquals(source.length, box.contentEndOffset)
+        assertEquals("keep all characters", source.substring(box.titleEndOffset, box.contentEndOffset))
+    }
+
     @Test fun parsesRelativeColumnWeightsAndAbsoluteCellOffsets() {
         val source = "before\n| <12> Name | <15> Description |\n---\n| Ada | Engineer |\nafter"
         val table = TableParser.parse(source).single()

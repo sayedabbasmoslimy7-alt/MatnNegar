@@ -25,7 +25,8 @@ data class ParsedBox(
     val rawBody: String,
     val children: List<ParsedBox>,
     val isCode: Boolean = false,
-    val language: String? = null
+    val language: String? = null,
+    val contentEndOffset: Int = endOffset
 )
 
 data class ParsedMessage(
