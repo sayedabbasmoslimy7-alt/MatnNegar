@@ -38,4 +38,6 @@ class DocumentRepository(private val dao: DocumentDao) {
         dao.insertLegacySettings(settings).count { it != -1L }
 
     suspend fun settings(): List<AppSettingEntity> = dao.allSettings()
+
+    suspend fun saveSetting(key: String, value: String) = dao.upsertSetting(AppSettingEntity(key, value))
 }
