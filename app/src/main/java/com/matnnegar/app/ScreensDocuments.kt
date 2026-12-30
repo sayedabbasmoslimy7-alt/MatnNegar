@@ -1551,6 +1551,38 @@ private fun TableView(
     }
 }
 
+@Composable
+private fun TableCell(
+    cell: ParsedTableCell,
+    header: Boolean,
+    highlight: SelectionHighlight?,
+    onJumpToEditor: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isHighlighted = highlight != null &&
+        highlight.start <= cell.end && highlight.end >= cell.start
+    Surface(
+        modifier = modifier,
+        color = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer
+        else if (header) MaterialTheme.colorScheme.surfaceVariant
+        else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+        )
+    ) {
+        Text(
+            text = cell.text.ifBlank { " " },
+            modifier = Modifier
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .clickable { onJumpToEditor(cell.start, cell.end) },
+            fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 13.sp,
+            softWrap = true
+        )
+    }
+}
+
 private fun tableToText(table: ParsedTable): String {
     val sb = StringBuilder()
     sb.append("| ").append(table.header.mapIndexed { index, cell ->
