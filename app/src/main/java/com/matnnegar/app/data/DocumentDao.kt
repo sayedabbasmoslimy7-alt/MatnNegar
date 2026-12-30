@@ -75,6 +75,12 @@ interface DocumentDao {
     @Query("SELECT * FROM app_settings ORDER BY settingKey")
     suspend fun allSettings(): List<AppSettingEntity>
 
+    @Query("SELECT * FROM documents ORDER BY updatedAt DESC")
+    suspend fun allDocuments(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE title LIKE '%' || :query || '%' OR body LIKE '%' || :query || '%' ORDER BY updatedAt DESC LIMIT 100")
+    suspend fun searchDocuments(query: String): List<DocumentEntity>
+
     @Query("SELECT COUNT(*) FROM documents")
     suspend fun count(): Int
 }
