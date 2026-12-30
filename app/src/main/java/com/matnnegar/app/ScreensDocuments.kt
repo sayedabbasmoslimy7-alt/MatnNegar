@@ -8,6 +8,9 @@ import java.text.BreakIterator
 import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -28,8 +31,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.awaitEachGesture
-import androidx.compose.ui.input.pointer.awaitFirstDown
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -970,12 +971,14 @@ private fun EditorTab(
                 Text(if (focusMode) "خروج" else "تمرکز", fontSize = 12.sp)
             }
         }
-        OutlinedTextField(
+        BasicTextField(
             value = body,
             onValueChange = onBody,
-            label = { if (!focusMode && !imeVisible) Text("متن") else null },
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .fillMaxWidth()
                 .imePadding()
                 .then(
@@ -1571,6 +1574,17 @@ private fun PreviewTab(
             }
         }
     }
+}
+
+private fun isLtrLine(value: String): Boolean {
+    for (character in value) {
+        when (Character.getDirectionality(character)) {
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return true
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return false
+        }
+    }
+    return false
 }
 
 @Composable
