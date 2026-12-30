@@ -91,6 +91,20 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     val redo = remember { mutableStateListOf<String>() }
     var saved by remember { mutableStateOf(true) }
     var startupWarning by remember { mutableStateOf<String?>(null) }
+    var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showDocuments by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
+    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    var fontSize by remember { mutableStateOf(14f) }
+    var lineSpacing by remember { mutableStateOf(1.4f) }
+    var darkTheme by remember { mutableStateOf(true) }
+    var editVersion by remember { mutableStateOf(0L) }
+    val saveMutex = remember { Mutex() }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
@@ -139,20 +153,6 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             }
         }
     }
-    var history by remember { mutableStateOf<List<DocumentRevisionEntity>>(emptyList()) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showDocuments by remember { mutableStateOf(false) }
-    var showSearch by remember { mutableStateOf(false) }
-    var documentList by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
-    var searchQuery by remember { mutableStateOf("") }
-    var searchResults by remember { mutableStateOf<List<DocumentEntity>>(emptyList()) }
-    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
-    var fontSize by remember { mutableStateOf(14f) }
-    var lineSpacing by remember { mutableStateOf(1.4f) }
-    var darkTheme by remember { mutableStateOf(true) }
-    var editVersion by remember { mutableStateOf(0L) }
-    val saveMutex = remember { Mutex() }
 
     LaunchedEffect(Unit) {
         try {
