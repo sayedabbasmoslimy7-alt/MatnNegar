@@ -230,7 +230,7 @@ private fun TreePreview(nodes: List<TreeNode>) {
                         }
                         nodes.forEach { collect(it, "") }
                     }
-                    Text(paths.joinToString("\\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                    Text(paths.joinToString("\n"), fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 } else {
                     Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 }
