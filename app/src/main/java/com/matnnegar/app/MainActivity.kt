@@ -386,7 +386,7 @@ private fun MatnNegarApp() {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Bold)
                                     Text(
-                                        item.body.take(72).replace("\\n", " "),
+                                        item.body.take(72).replace("\n", " "),
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -450,7 +450,7 @@ private fun MatnNegarApp() {
                                 Text(
                                     item.body.substring(
                                         (item.body.indexOf(searchQuery, ignoreCase = true) - 35).coerceAtLeast(0)
-                                    ).take(100).replace("\\n", " "),
+                                    ).take(100).replace("\n", " "),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 TextButton(onClick = {
