@@ -21,6 +21,8 @@ class DocumentRepository(private val dao: DocumentDao) {
 
     suspend fun find(id: String): DocumentEntity? = dao.findById(id)
 
+    suspend fun deleteDocument(id: String) = dao.deleteDocumentAndRevisions(id)
+
     suspend fun allDocuments(): List<DocumentEntity> = dao.allDocuments()
 
     suspend fun searchDocuments(query: String): List<DocumentEntity> =
