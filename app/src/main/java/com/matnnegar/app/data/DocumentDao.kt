@@ -32,6 +32,12 @@ interface DocumentDao {
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLegacySettings(settings: List<AppSettingEntity>): List<Long>
+
+    @Query("SELECT * FROM app_settings ORDER BY `key`")
+    suspend fun allSettings(): List<AppSettingEntity>
+
     @Query("SELECT COUNT(*) FROM documents")
     suspend fun count(): Int
 }
