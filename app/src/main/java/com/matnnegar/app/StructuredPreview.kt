@@ -142,13 +142,16 @@ private fun MessagePreview(message: ParsedMessage) {
 @Composable
 private fun TablePreview(table: ParsedTable) {
     val weights = table.columnWeights
+    val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
+    val explicitAverage = weights.filterNotNull().takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
+    val resolvedWeights = (0 until columnCount).map { weights.getOrNull(it) ?: explicitAverage }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             table.header.forEachIndexed { index, cell ->
-                val w = weights.getOrNull(index)
+                val w = resolvedWeights.getOrElse(index) { 1f }
                 Text(
                     cell.text,
-                    modifier = if (w != null) Modifier.weight(w.toFloat()).padding(8.dp) else Modifier.padding(8.dp),
+                    modifier = Modifier.weight(w).padding(8.dp),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -160,10 +163,10 @@ private fun TablePreview(table: ParsedTable) {
                 val count = maxOf(table.header.size, row.cells.size)
                 repeat(count) { index ->
                     val cell = row.cells.getOrNull(index)
-                    val w = weights.getOrNull(index)
+                    val w = resolvedWeights.getOrElse(index) { 1f }
                     Text(
                         cell?.text.orEmpty(),
-                        modifier = if (w != null) Modifier.weight(w.toFloat()).padding(8.dp) else Modifier.padding(8.dp),
+                        modifier = Modifier.weight(w).padding(8.dp),
                         fontSize = 14.sp
                     )
                 }

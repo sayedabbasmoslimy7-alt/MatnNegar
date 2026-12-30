@@ -43,6 +43,8 @@ import com.matnnegar.app.data.DocumentRepository
 import com.matnnegar.app.data.MatnDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -64,6 +66,8 @@ private fun MatnNegarApp() {
     val undo = remember { mutableStateListOf<String>() }
     val redo = remember { mutableStateListOf<String>() }
     var saved by remember { mutableStateOf(true) }
+    var editVersion by remember { mutableStateOf(0L) }
+    val saveMutex = remember { Mutex() }
 
     LaunchedEffect(Unit) {
         val loaded = repository.loadOrCreate()
@@ -73,22 +77,19 @@ private fun MatnNegarApp() {
     }
 
     suspend fun persistSnapshot() {
-        val current = document ?: return
-        val snapshot = current.copy(title = title, body = draft)
-        try {
-            repository.save(snapshot)
-            document = snapshot.copy(updatedAt = System.currentTimeMillis())
-            if (draft == snapshot.body && title == snapshot.title) {
-                saved = true
-                undo.clear()
-                redo.clear()
-            } else {
+        saveMutex.withLock {
+            val current = document ?: return@withLock
+            val versionAtSave = editVersion
+            val snapshot = current.copy(title = title, body = draft)
+            try {
+                repository.save(snapshot)
+                document = snapshot.copy(updatedAt = System.currentTimeMillis())
+                saved = editVersion == versionAtSave
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
                 saved = false
             }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            saved = false
         }
     }
 
@@ -107,7 +108,7 @@ private fun MatnNegarApp() {
                         Text("متن‌نگار", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(if (saved) "ذخیره شد" else "ذخیره‌نشده", color = if (saved) Color(0xFF388E3C) else Color(0xFFB26A00))
                     }
-                    TextField(value = title, onValueChange = { title = it; saved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
+                    TextField(value = title, onValueChange = { title = it; editVersion++; saved = false }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان سند") })
                     TabRow(selectedTabIndex = selectedPage) {
                         Tab(selectedPage == 0, onClick = { selectedPage = 0 }, text = { Text("ویرایشگر") })
                         Tab(selectedPage == 1, onClick = { selectedPage = 1 }, text = { Text("پیش‌نمایش") })
@@ -130,6 +131,7 @@ private fun MatnNegarApp() {
                                     if (undo.size > 100) undo.removeAt(0)
                                     redo.clear()
                                     draft = value
+                                    editVersion++
                                     saved = false
                                 }
                             },
