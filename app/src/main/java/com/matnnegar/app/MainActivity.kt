@@ -168,8 +168,20 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     lineSpacing = restoredSettings["settings.line_height"]?.toFloatOrNull() ?: lineSpacing
                     val restoredTheme = restoredSettings["theme.theme"]
                     if (restoredTheme != null) {
-                        blueNight = restoredTheme.equals("blue-night", ignoreCase = true)
-                        darkTheme = !restoredTheme.equals("light", ignoreCase = true)
+                        blueNight = restoredTheme.equals("blue-night", ignoreCase = true) || restoredTheme.equals("blue_night", ignoreCase = true)
+                        systemTheme = restoredTheme.equals("system", ignoreCase = true)
+                        autoNight = restoredTheme.equals("auto", ignoreCase = true) ||
+                            restoredSettings["settings.auto_night"]?.toBooleanStrictOrNull() == true
+                        showLineNumbers = restoredSettings["settings.show_line_numbers"]?.toBooleanStrictOrNull() ?: showLineNumbers
+                        darkTheme = when {
+                            autoNight -> {
+                                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                                hour >= 22 || hour < 6
+                            }
+                            blueNight -> true
+                            systemTheme -> darkTheme
+                            else -> !restoredTheme.equals("light", ignoreCase = true)
+                        }
                     }
                     startupWarning = "بازیابی ادغامی انجام شد: ${result.documents} سند، ${result.revisions} نسخه و ${result.settings} تنظیم."
                 } catch (error: CancellationException) {
@@ -583,6 +595,14 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(autoNight) {
+        while (autoNight) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            darkTheme = hour >= 22 || hour < 6
+            delay(60_000)
         }
     }
 
