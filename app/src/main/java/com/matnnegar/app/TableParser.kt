@@ -28,7 +28,7 @@ object TableParser {
                 continue
             }
             if (c == '|') {
-                cells.add(ParsedTableCell(sb.toString().trim(), cellStart, pos))
+                cells.add(ParsedTableCell(sb.toString().trim(), lineStart + cellStart, lineStart + pos))
                 sb.clear()
                 cellStart = pos + 1
                 pos++
@@ -37,7 +37,7 @@ object TableParser {
             sb.append(c)
             pos++
         }
-        cells.add(ParsedTableCell(sb.toString().trim(), cellStart, line.length - 1))
+        cells.add(ParsedTableCell(sb.toString().trim(), lineStart + cellStart, lineStart + line.length - 1))
         return cells
     }
 
