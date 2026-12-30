@@ -227,7 +227,12 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             try {
                 repository.save(snapshot)
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
-                saved = editVersion == versionAtSave
+                val saveIsCurrent = editVersion == versionAtSave
+                saved = saveIsCurrent
+                if (saveIsCurrent) {
+                    undo.clear()
+                    redo.clear()
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
