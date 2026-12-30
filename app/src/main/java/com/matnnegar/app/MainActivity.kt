@@ -3,6 +3,7 @@ package com.matnnegar.app
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import org.json.JSONArray
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -115,6 +116,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     var userMessageResults by remember { mutableStateOf<List<Pair<DocumentEntity, ParsedMessage>>>(emptyList()) }
     var searchUseRegex by remember { mutableStateOf(false) }
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    var collapsedBoxIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var fontSize by remember { mutableStateOf(14f) }
     var lineSpacing by remember { mutableStateOf(1.4f) }
     var darkTheme by remember { mutableStateOf(true) }
@@ -297,6 +299,23 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 saved = false
             }
         }
+    }
+
+    fun toggleBoxCollapse(boxId: String) {
+        val documentId = document?.id ?: return
+        val next = if (boxId in collapsedBoxIds) collapsedBoxIds - boxId else collapsedBoxIds + boxId
+        collapsedBoxIds = next
+        val json = JSONArray().apply { next.forEach { put(it) } }.toString()
+        scope.launch { repository.saveSetting("settings.collapsed_$documentId", json) }
+    }
+
+    LaunchedEffect(document?.id) {
+        val documentId = document?.id ?: return@LaunchedEffect
+        val raw = repository.settings().firstOrNull { it.key == "settings.collapsed_$documentId" }?.value ?: "[]"
+        collapsedBoxIds = runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { array.getString(it) }.toSet()
+        }.getOrDefault(emptySet())
     }
 
     LaunchedEffect(draft.text, title, document?.id) {
@@ -641,7 +660,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         )
                     } else {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StructuredPreview(draft.text)
+                            StructuredPreview(draft.text, collapsedBoxIds, ::toggleBoxCollapse)
                         }
                     }
                 }
