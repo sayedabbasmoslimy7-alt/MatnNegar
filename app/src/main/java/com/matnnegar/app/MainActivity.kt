@@ -118,6 +118,14 @@ private suspend fun readUtf8Uri(context: Context, uri: Uri, maxBytes: Int): Stri
         String(output.toByteArray(), Charsets.UTF_8)
     }
 
+private suspend fun writeUtf8Uri(context: Context, uri: Uri, text: String) =
+    withContext(Dispatchers.IO) {
+        context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+            it.write(text)
+            it.flush()
+        } ?: error("Unable to open destination for writing")
+    }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,7 +148,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
     val backupManager = remember { BackupManager(repository) }
     val scope = rememberCoroutineScope()
     var document by remember { mutableStateOf<DocumentEntity?>(null) }
-    var draft by remember { mutableStateOf(TextFieldValue("")) }
+    var sourceUri by remember { mutableStateOf<Uri?>(null) }
+    var fileDirty by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf(TextFieldValue(""))
     var title by remember { mutableStateOf("متن‌نگار") }
     var selectedPage by remember { mutableStateOf(0) }
     var insertMenuExpanded by remember { mutableStateOf(false) }
@@ -212,12 +222,32 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(draft.text)
-                } ?: error("Unable to open destination")
-            }.onFailure {
-                startupWarning = "ذخیره خروجی انجام نشد؛ مقصد یا فضای ذخیره‌سازی را بررسی کنید."
+            scope.launch {
+                try {
+                    val current = document ?: error("No active document")
+                    writeUtf8Uri(context, uri, draft.text)
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
+                    repository.save(current.copy(title = title, body = draft.text))
+                    sourceUri = uri
+                    repository.saveSetting("document.source_uri.${current.id}", uri.toString())
+                    repository.saveSetting("document.file_dirty.${current.id}", "false")
+                    document = current.copy(title = title, body = draft.text, updatedAt = System.currentTimeMillis())
+                    fileDirty = false
+                    saved = true
+                    undo.clear()
+                    redo.clear()
+                    startupWarning = null
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    fileDirty = true
+                    startupWarning = "ذخیره در مقصد انتخاب‌شده ناموفق بود؛ نسخه کاری داخلی محفوظ مانده است."
+                }
             }
         }
     }
@@ -313,6 +343,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             }
             document = loaded
             title = loaded.title
+            val source = storedSettings["document.source_uri.${loaded.id}"]
+            sourceUri = source?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+            fileDirty = storedSettings["document.file_dirty.${loaded.id}"]?.toBooleanStrictOrNull()
+                ?: (sourceUri != null)
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
             if (importUri != null) {
                 val importedText = readUtf8Uri(context, importUri, 10 * 1024 * 1024)
@@ -325,7 +359,17 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         ?: "سند واردشده"
                     val importedDocument = repository.createDocument(importedTitle)
                     repository.save(importedDocument.copy(body = importedText))
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            importUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    }
+                    repository.saveSetting("document.source_uri.${importedDocument.id}", importUri.toString())
+                    repository.saveSetting("document.file_dirty.${importedDocument.id}", "false")
                     document = importedDocument.copy(body = importedText, updatedAt = System.currentTimeMillis())
+                    sourceUri = importUri
+                    fileDirty = false
                     title = importedTitle
                     draft = TextFieldValue(importedText, TextRange(importedText.length))
                     saved = true
@@ -347,6 +391,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             redo.clear()
             editVersion++
             saved = false
+            fileDirty = true
+            document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
         }
         draft = value
     }
@@ -359,6 +405,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             title = value
             editVersion++
             saved = false
+            fileDirty = true
+            document?.id?.let { id -> scope.launch { repository.saveSetting("document.file_dirty.$id", "true") } }
         }
     }
 
@@ -381,6 +429,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                 document = snapshot.copy(updatedAt = System.currentTimeMillis())
                 val saveIsCurrent = editVersion == versionAtSave
                 saved = saveIsCurrent
+                if (saveIsCurrent && fileDirty) {
+                    repository.saveSetting("document.file_dirty.${current.id}", "true")
+                }
                 if (!saveIsCurrent) {
                     scope.launch {
                         delay(500)
@@ -414,19 +465,6 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         }.getOrDefault(emptySet())
     }
 
-    val latestSnapshot by rememberUpdatedState(document?.copy(title = title, body = draft.text))
-    val latestSaved by rememberUpdatedState(saved)
-    DisposableEffect(Unit) {
-        onDispose {
-            val snapshot = latestSnapshot
-            if (snapshot != null && !latestSaved) {
-                runBlocking(Dispatchers.IO) {
-                    runCatching { repository.save(snapshot) }
-                }
-            }
-        }
-    }
-
     BackHandler {
         if (selectedPage == 1) {
             selectedPage = 0
@@ -448,13 +486,9 @@ private fun MatnNegarApp(importUri: Uri? = null) {
 
     val hasUnsavedChanges = document?.let { it.title != title || it.body != draft.text } ?: false
     LaunchedEffect(draft.text, title, document?.id) {
-        if (!hasUnsavedChanges) {
-            saved = true
-            return@LaunchedEffect
-        }
+        if (document == null || !hasUnsavedChanges) return@LaunchedEffect
         saved = false
-        delay(30_000)
-        persistSnapshot()
+        scope.launch { persistSnapshot() }
     }
 
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -485,7 +519,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         Text(warning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!focusMode) {
-                        TextField(value = title, onValueChange = ::recordTitle, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند") })
+                        TextField(value = title, onValueChange = ::recordTitle, modifier = Modifier.fillMaxWidth(), enabled = document != null, singleLine = true, label = { Text("عنوان سند" + if (fileDirty) " *" else "") })
                         TabRow(selectedTabIndex = selectedPage) {
                             Tab(
                                 selectedPage == 0,
@@ -511,6 +545,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         draft = TextFieldValue(restored.body, TextRange(restored.body.length))
                                         editVersion++
                                         saved = false
+                                        fileDirty = true
                                     }
                                 },
                                 enabled = undo.isNotEmpty() && document != null
@@ -524,13 +559,42 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         draft = TextFieldValue(restored.body, TextRange(restored.body.length))
                                         editVersion++
                                         saved = false
+                                        fileDirty = true
                                     }
                                 },
                                 enabled = redo.isNotEmpty() && document != null
                             ) { Icon(Icons.Filled.Redo, contentDescription = "بازانجام") }
-                            IconButton(onClick = { scope.launch { persistSnapshot() } }, enabled = document != null) {
-                                Icon(Icons.Filled.Save, contentDescription = "ذخیره")
-                            }
+                            IconButton(
+                                onClick = {
+                                    val current = document ?: return@IconButton
+                                    val target = sourceUri
+                                    if (target == null) {
+                                        val safeName = title.trim().ifBlank { "MatnNegar" }
+                                            .replace(Regex("[\\\\/:*?\\\"<>|]"), "_")
+                                        exportLauncher.launch("$safeName.txt")
+                                    } else {
+                                        scope.launch {
+                                            try {
+                                                writeUtf8Uri(context, target, draft.text)
+                                                repository.save(current.copy(title = title, body = draft.text))
+                                                repository.saveSetting("document.file_dirty.${current.id}", "false")
+                                                document = current.copy(title = title, body = draft.text, updatedAt = System.currentTimeMillis())
+                                                fileDirty = false
+                                                saved = true
+                                                undo.clear()
+                                                redo.clear()
+                                                startupWarning = null
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                fileDirty = true
+                                                startupWarning = "ذخیره در فایل اصلی ناموفق بود؛ تغییرات در فضای کاری متن‌نگار محفوظ است."
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = document != null
+                            ) { Icon(Icons.Filled.Save, contentDescription = "ذخیره") }
                             IconButton(onClick = { showSettings = true }) {
                                 Icon(Icons.Filled.Settings, contentDescription = "تنظیمات")
                             }
@@ -653,6 +717,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                                 }
                                                 val created = repository.createDocument()
                                                 document = created
+                                                sourceUri = null
+                                                fileDirty = true
                                                 title = created.title
                                                 draft = TextFieldValue("", TextRange(0))
                                                 undo.clear()
@@ -700,6 +766,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                                 val now = java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(java.util.Date())
                                                 val created = repository.createDocument("یادداشت $now")
                                                 document = created
+                                                sourceUri = null
+                                                fileDirty = true
                                                 title = created.title
                                                 draft = TextFieldValue("", TextRange(0))
                                                 undo.clear()
@@ -930,6 +998,10 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                         val selected = repository.find(item.id) ?: return@launch
                                         document = selected
+                                        sourceUri = repository.settings().firstOrNull { it.key == "document.source_uri.${selected.id}" }?.value
+                                            ?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                                        fileDirty = repository.settings().firstOrNull { it.key == "document.file_dirty.${selected.id}" }?.value
+                                            ?.toBooleanStrictOrNull() ?: (sourceUri != null)
                                         title = selected.title
                                         draft = TextFieldValue(selected.body, TextRange(selected.body.length))
                                         undo.clear()
@@ -1027,6 +1099,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                         if (deletingCurrent) {
                             val replacement = repository.createDocument()
                             document = replacement
+                            sourceUri = null
+                            fileDirty = true
                             title = replacement.title
                             draft = TextFieldValue("", TextRange(0))
                             undo.clear()
