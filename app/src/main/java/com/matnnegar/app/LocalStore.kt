@@ -136,8 +136,14 @@ class LocalStore(context: Context) {
     fun loadTheme(): String = themePrefs.getString("theme", "dark") ?: "dark"
     fun saveTheme(key: String) { themePrefs.edit().putString("theme", key).apply() }
 
-    fun loadFontSize(): Float = settingsPrefs.getFloat("font_size", 14f)
-    fun saveFontSize(v: Float) { settingsPrefs.edit().putFloat("font_size", v).apply() }
+    fun loadFontSize(): Float = settingsPrefs.getFloat("font_size", 16f)
+    fun saveFontSize(v: Float) { settingsPrefs.edit().putFloat("font_size", v.coerceIn(10f, 40f)).apply() }
+
+    fun loadFontFamily(): String = settingsPrefs.getString("font_family", "vazirmatn") ?: "vazirmatn"
+    fun saveFontFamily(v: String) { settingsPrefs.edit().putString("font_family", v).apply() }
+
+    fun loadFontWeight(): String = settingsPrefs.getString("font_weight", "normal") ?: "normal"
+    fun saveFontWeight(v: String) { settingsPrefs.edit().putString("font_weight", v).apply() }
 
     fun loadLineHeight(): Float = settingsPrefs.getFloat("line_height", 1.4f)
     fun saveLineHeight(v: Float) { settingsPrefs.edit().putFloat("line_height", v).apply() }
