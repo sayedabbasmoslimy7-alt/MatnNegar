@@ -163,10 +163,17 @@ private fun BoxPreview(
 
 
 @Composable
-private fun LinkPreview(link: ParsedLink) {
+private fun LinkPreview(link: ParsedLink, fontFamily: FontFamily) {
     val uriHandler = LocalUriHandler.current
-    TextButton(onClick = { runCatching { uriHandler.openUri(link.url) } }) {
-        Text("🌐  ${link.displayText}", color = MaterialTheme.colorScheme.primary)
+    val target = link.url.trim()
+    val allowed = target.startsWith("https://", true) ||
+        target.startsWith("http://", true) ||
+        target.startsWith("mailto:", true)
+    TextButton(
+        enabled = allowed,
+        onClick = { if (allowed) runCatching { uriHandler.openUri(target) } }
+    ) {
+        Text("🌐  ${link.displayText}", color = MaterialTheme.colorScheme.primary, fontFamily = fontFamily)
     }
 }
 
@@ -180,7 +187,7 @@ private fun MessagePreview(message: ParsedMessage, fontFamily: FontFamily) {
         )
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(if (user) "کاربر" else "برنامه", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(if (user) "کاربر" else "برنامه", fontWeight = FontWeight.Bold, fontSize = 12.sp, fontFamily = fontFamily)
             Text(message.content, fontFamily = fontFamily)
         }
     }
