@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
 private fun MatnNegarApp() {
     val context = LocalContext.current
     val repository = remember { DocumentRepository(MatnDatabase.get(context).documents()) }
+    val legacyMigrator = remember { LegacyDataMigrator(context, repository) }
     val scope = rememberCoroutineScope()
     var document by remember { mutableStateOf<DocumentEntity?>(null) }
     var draft by remember { mutableStateOf(TextFieldValue("")) }
@@ -76,6 +77,7 @@ private fun MatnNegarApp() {
     val saveMutex = remember { Mutex() }
 
     LaunchedEffect(Unit) {
+        legacyMigrator.migrateDocumentsIfNeeded()
         val loaded = repository.loadOrCreate()
         document = loaded
         title = loaded.title
