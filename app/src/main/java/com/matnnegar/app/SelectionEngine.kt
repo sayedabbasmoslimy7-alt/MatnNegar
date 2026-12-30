@@ -22,7 +22,7 @@ object SelectionEngine {
 
     fun selectLine(text: String, offset: Int): TextRange {
         val cursor = offset.coerceIn(0, text.length)
-        val start = text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0))
+        val start = text.lastIndexOf('\n', cursor - 1)
             .let { if (it < 0) 0 else it + 1 }
         val nextBreak = text.indexOf('\n', cursor)
         val end = if (nextBreak < 0) text.length else nextBreak
