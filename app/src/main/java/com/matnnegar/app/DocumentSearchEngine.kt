@@ -6,10 +6,10 @@ object DocumentSearchEngine {
     fun search(documents: List<DocumentEntity>, query: String, useRegex: Boolean = false): List<SearchHit> {
         if (query.isBlank()) return emptyList()
         val orTerms = query.split(Regex("\\s+OR\\s+", RegexOption.IGNORE_CASE))
-            .map(String::trim).filter(String::isNotEmpty)
+            .map { it.trim() }.filter { it.isNotEmpty() }
         val useOr = orTerms.size > 1
         val terms = if (useOr) orTerms else query.split(Regex("\\s+"))
-            .map(String::trim).filter(String::isNotEmpty)
+            .map { it.trim() }.filter { it.isNotEmpty() }
         if (terms.isEmpty()) return emptyList()
 
         fun find(document: DocumentEntity, term: String): IntRange? {
