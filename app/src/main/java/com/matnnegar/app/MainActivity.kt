@@ -3,7 +3,9 @@ package com.matnnegar.app
 import android.os.Bundle
 import android.app.Activity
 import android.content.Intent
+import android.content.Context
 import android.net.Uri
+import java.io.ByteArrayOutputStream
 import android.graphics.Typeface
 import org.json.JSONArray
 import androidx.activity.ComponentActivity
@@ -87,6 +89,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 private data class EditSnapshot(val title: String, val body: String)
+
+private suspend fun readUtf8Uri(context: Context, uri: Uri, maxBytes: Int): String =
+    withContext(Dispatchers.IO) {
+        val output = ByteArrayOutputStream()
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maxBytes) { "فایل از اندازه مجاز بزرگ‌تر است." }
+                output.write(buffer, 0, count)
+            }
+        } ?: error("Unable to open selected file")
+        String(output.toByteArray(), Charsets.UTF_8)
+    }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -199,9 +218,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
         if (uri != null) {
             scope.launch {
                 try {
-                    val json = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    } ?: error("Unable to read backup")
+                    val json = readUtf8Uri(context, uri, 25 * 1024 * 1024)
                     val result = backupManager.restoreMerge(json)
                     documentList = repository.allDocuments()
                     val restoredSettings = repository.settings().associate { it.key to it.value }
@@ -267,9 +284,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
             title = loaded.title
             draft = TextFieldValue(loaded.body, TextRange(loaded.body.length))
             if (importUri != null) {
-                val importedText = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(importUri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                }
+                val importedText = readUtf8Uri(context, importUri, 10 * 1024 * 1024)
                 if (importedText != null) {
                     val importedTitle = importUri.lastPathSegment
                         ?.substringAfterLast(':')
