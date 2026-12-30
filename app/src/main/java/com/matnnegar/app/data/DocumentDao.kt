@@ -35,7 +35,7 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLegacySettings(settings: List<AppSettingEntity>): List<Long>
 
-    @Query("SELECT * FROM app_settings ORDER BY `key`")
+    @Query("SELECT * FROM app_settings ORDER BY settingKey")
     suspend fun allSettings(): List<AppSettingEntity>
 
     @Query("SELECT COUNT(*) FROM documents")
