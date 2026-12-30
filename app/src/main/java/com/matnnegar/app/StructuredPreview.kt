@@ -41,7 +41,11 @@ private data class PreviewEvent(
 )
 
 @Composable
-fun StructuredPreview(source: String) {
+fun StructuredPreview(
+    source: String,
+    collapsedIds: Set<String> = emptySet(),
+    onToggleCollapse: (String) -> Unit = {}
+) {
     val parsed = TextParser.parse(source)
     val events = mutableListOf<PreviewEvent>()
     parsed.boxes.forEach { events += PreviewEvent(it.startOffset, it.endOffset, "box", box = it) }
@@ -85,7 +89,7 @@ fun StructuredPreview(source: String) {
         }
         events.sortedBy { it.start }.forEach { event ->
             when (event.kind) {
-                "box" -> event.box?.let { BoxPreview(source, it) }
+                "box" -> event.box?.let { BoxPreview(source, it, collapsedIds, onToggleCollapse) }
                 "message" -> event.message?.let { MessagePreview(it) }
                 "table" -> event.table?.let { TablePreview(it) }
                 "heading" -> event.heading?.let {
@@ -101,13 +105,20 @@ fun StructuredPreview(source: String) {
 }
 
 @Composable
-private fun BoxPreview(source: String, box: ParsedBox) {
-    var expanded by androidx.compose.runtime.remember(box.id) { androidx.compose.runtime.mutableStateOf(true) }
+private fun BoxPreview(
+    source: String,
+    box: ParsedBox,
+    collapsedIds: Set<String>,
+    onToggleCollapse: (String) -> Unit
+) {
+    var expanded by androidx.compose.runtime.remember(box.id, box.id in collapsedIds) {
+        androidx.compose.runtime.mutableStateOf(box.id !in collapsedIds)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(box.title?.takeIf { it.isNotBlank() } ?: "جعبه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                TextButton(onClick = { expanded = !expanded }) {
+                TextButton(onClick = { expanded = !expanded; onToggleCollapse(box.id) }) {
                     Text(if (expanded) "جمع‌کردن" else "بازکردن")
                 }
             }
@@ -120,7 +131,7 @@ private fun BoxPreview(source: String, box: ParsedBox) {
                         if (child.startOffset > cursor) {
                             Text(source.substring(cursor, child.startOffset), fontSize = 15.sp)
                         }
-                        BoxPreview(source, child)
+                        BoxPreview(source, child, collapsedIds, onToggleCollapse)
                         cursor = maxOf(cursor, child.endOffset)
                     }
                     if (cursor < box.contentEndOffset) {
