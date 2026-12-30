@@ -24,6 +24,17 @@ interface DocumentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRevision(revision: DocumentRevisionEntity)
 
+    /**
+     * Atomically persists the private working copy and its external-file dirty marker.
+     * This never writes to the source URI and never creates a history revision.
+     */
+    @androidx.room.Transaction
+    suspend fun persistWorkingCopy(document: DocumentEntity) {
+        val updated = document.copy(updatedAt = System.currentTimeMillis())
+        upsert(updated)
+        upsertSetting(AppSettingEntity("document.file_dirty.${document.id}", "true"))
+    }
+
     @Query("SELECT * FROM document_revisions WHERE documentId = :documentId ORDER BY timestamp DESC LIMIT 1")
     suspend fun latestRevision(documentId: String): DocumentRevisionEntity?
 
