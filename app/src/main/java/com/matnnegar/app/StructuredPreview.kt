@@ -161,8 +161,19 @@ private fun MessagePreview(message: ParsedMessage) {
 private fun TablePreview(table: ParsedTable) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
+    val naturalLengths = (0 until columnCount).map { index ->
+        maxOf(
+            table.header.getOrNull(index)?.text?.length ?: 0,
+            table.rows.maxOfOrNull { it.cells.getOrNull(index)?.text?.length ?: 0 } ?: 0
+        ).coerceIn(4, 48).toFloat()
+    }
+    val autoAverage = naturalLengths.filterIndexed { index, _ -> weights.getOrNull(index) == null }
+        .takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
     val explicitAverage = weights.filterNotNull().takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
-    val resolvedWeights = (0 until columnCount).map { weights.getOrNull(it)?.toFloat() ?: explicitAverage }
+    val resolvedWeights = (0 until columnCount).map { index ->
+        weights.getOrNull(index)?.toFloat()
+            ?: (naturalLengths.getOrElse(index) { autoAverage } * explicitAverage / autoAverage)
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             table.header.forEachIndexed { index, cell ->
