@@ -125,4 +125,12 @@ class ParserFeatureTest {
         assertTrue(DiffEngine.diff(old, newer, maxCells = 100).last().contains("محدود شد"))
     }
 
+    @Test fun previewFilterMatchesSourceRangesWithoutChangingSource() {
+        val source = "عنوان\\nمتن فارسی و English"
+        assertTrue(PreviewFilterEngine.matches(source, 6, source.length, "ENGLISH"))
+        assertFalse(PreviewFilterEngine.matches(source, 0, 5, "English"))
+        assertTrue(PreviewFilterEngine.matches(source, 0, 5, ""))
+        assertEquals("عنوان\\nمتن فارسی و English", source)
+    }
+
 }
