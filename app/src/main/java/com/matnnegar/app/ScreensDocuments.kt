@@ -1229,7 +1229,7 @@ private sealed class PreviewBlock {
 }
 
 private fun scanTreeEdges(source: String, codeRanges: List<Pair<Int, Int>>): List<TreeEdge> {
-    val regex = Regex("""^\\s*(.+?)\\s*>\\s*(.+?)\\s*$""")
+        val regex = Regex("""^\s*(.+?)\s*>\s*(.+?)\s*$""")
     val result = mutableListOf<TreeEdge>()
     var pos = 0
     while (pos <= source.length) {
