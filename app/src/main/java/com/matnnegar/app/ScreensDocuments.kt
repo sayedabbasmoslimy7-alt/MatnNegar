@@ -866,7 +866,7 @@ private fun EditorTab(
             Spacer(Modifier.height(6.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (!imeVisible) {
+            if (!imeVisible && !focusMode) {
                 TextButton(onClick = onUndo, enabled = canUndo) {
                     Icon(Icons.Default.Undo, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -935,7 +935,7 @@ private fun EditorTab(
             value = body,
             onValueChange = onBody,
             label = { if (!focusMode && !imeVisible) Text("متن") else null },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth().imePadding(),
             visualTransformation = SyntaxLtrTransformation(
                 codeRanges = codeRanges,
                 showLineNumbers = showLineNumbers,
