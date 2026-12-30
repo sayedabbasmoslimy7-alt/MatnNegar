@@ -1,0 +1,22 @@
+package com.matnnegar.app.data
+
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+class DocumentRepository(private val dao: DocumentDao) {
+    fun observeDocuments(): Flow<List<DocumentEntity>> = dao.observeAll()
+
+    suspend fun loadOrCreate(): DocumentEntity =
+        dao.latest() ?: createDocument("سند بدون عنوان")
+
+    suspend fun createDocument(title: String = "سند جدید"): DocumentEntity {
+        val now = System.currentTimeMillis()
+        return DocumentEntity(UUID.randomUUID().toString(), title, "", now).also { dao.upsert(it) }
+    }
+
+    suspend fun save(document: DocumentEntity) {
+        dao.upsert(document.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun find(id: String): DocumentEntity? = dao.findById(id)
+}
