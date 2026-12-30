@@ -1,17 +1,18 @@
 package com.matnnegar.app
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ private data class PreviewEvent(
     val table: ParsedTable? = null,
     val heading: ParsedHeading? = null,
     val link: ParsedLink? = null,
+    val treeNodes: List<TreeNode>? = null,
     val text: String = ""
 )
 
@@ -45,19 +47,30 @@ fun StructuredPreview(source: String) {
     parsed.dividers.forEach { events += PreviewEvent(it.start, it.end, "divider") }
     parsed.links.forEach { events += PreviewEvent(it.start, it.end, "link", link = it) }
 
-    val blocked = events.map { it.start until it.end }
+    val treeNodes = TextParser.treeRoots(parsed.treeEdges)
     var offset = 0
+    var firstTreeLine = -1
+    var lastTreeEnd = -1
+    val treeLineRanges = mutableListOf<IntRange>()
+    source.split('\n').forEach { line ->
+        val end = offset + line.length
+        if (Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$").matches(line) &&
+            events.none { offset < it.end && end > it.start }) {
+            if (firstTreeLine < 0) firstTreeLine = offset
+            lastTreeEnd = end
+            treeLineRanges += offset until end
+        }
+        offset = end + 1
+    }
+    if (treeNodes.isNotEmpty() && firstTreeLine >= 0) {
+        events += PreviewEvent(firstTreeLine, lastTreeEnd, "tree", treeNodes = treeNodes)
+    }
+    val blocked = events.map { it.start until it.end } + treeLineRanges
+    offset = 0
     source.split('\n').forEach { line ->
         val end = offset + line.length
         if (line.isNotBlank() && blocked.none { offset < it.last + 1 && end > it.first }) {
-            val match = Regex("^\\s*(.+?)\\s*-->\\s*(.+?)\\s*$").matchEntire(line)
-            if (match != null) {
-                val from = match.groupValues[1].trim()
-                val to = match.groupValues[2].trim()
-                events += PreviewEvent(offset, end, "tree", text = "$from\u0000$to")
-            } else {
-                events += PreviewEvent(offset, end, "paragraph", text = line)
-            }
+            events += PreviewEvent(offset, end, "paragraph", text = line)
         }
         offset = end + 1
     }
@@ -78,14 +91,7 @@ fun StructuredPreview(source: String) {
                 "link" -> event.link?.let {
                     Text("🌐  " + it.displayText, color = MaterialTheme.colorScheme.primary)
                 }
-                "tree" -> {
-                    val parts = event.text.split('\u0000')
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Text("├─ " + parts.getOrElse(0) { "" } + "  →  " + parts.getOrElse(1) { "" }, Modifier.padding(10.dp), fontFamily = FontFamily.Monospace)
-                        }
-                    }
-                }
+                "tree" -> TreePreview(event.treeNodes.orEmpty())
                 else -> Text(event.text, fontSize = 16.sp)
             }
         }
@@ -136,7 +142,7 @@ private fun MessagePreview(message: ParsedMessage) {
 @Composable
 private fun TablePreview(table: ParsedTable) {
     val weights = table.columnWeights
-    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             table.header.forEachIndexed { index, cell ->
                 val w = weights.getOrNull(index)
@@ -163,6 +169,35 @@ private fun TablePreview(table: ParsedTable) {
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun TreePreview(nodes: List<TreeNode>) {
+    val clipboard = LocalClipboardManager.current
+    val treeText = buildString {
+        fun appendNode(node: TreeNode, prefix: String, last: Boolean) {
+            append(prefix)
+            append(if (last) "└── " else "├── ")
+            append(node.name)
+            append('\n')
+            val nextPrefix = prefix + if (last) "    " else "│   "
+            node.children.forEachIndexed { index, child ->
+                appendNode(child, nextPrefix, index == node.children.lastIndex)
+            }
+        }
+        nodes.forEachIndexed { index, node -> appendNode(node, "", index == nodes.lastIndex) }
+    }.trimEnd()
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("ساختار درختی", fontWeight = FontWeight.Bold)
+                    Button(onClick = { clipboard.setText(AnnotatedString(treeText)) }) { Text("کپی") }
+                }
+                Text(treeText, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+            }
         }
     }
 }
