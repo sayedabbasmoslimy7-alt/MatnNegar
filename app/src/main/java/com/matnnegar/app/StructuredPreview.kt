@@ -16,6 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -220,11 +222,16 @@ private fun TablePreview(
 ) {
     val weights = table.columnWeights
     val columnCount = maxOf(table.header.size, table.rows.maxOfOrNull { it.cells.size } ?: 0)
+    val textMeasurer = rememberTextMeasurer()
+    val measureStyle = TextStyle(fontFamily = fontFamily, fontSize = 14.sp)
     val naturalLengths = (0 until columnCount).map { index ->
-        maxOf(
-            table.header.getOrNull(index)?.text?.length ?: 0,
-            table.rows.maxOfOrNull { it.cells.getOrNull(index)?.text?.length ?: 0 } ?: 0
-        ).coerceIn(4, 48).toFloat()
+        val candidates = buildList {
+            table.header.getOrNull(index)?.text?.let(::add)
+            table.rows.forEach { row -> row.cells.getOrNull(index)?.text?.let(::add) }
+        }
+        candidates.maxOfOrNull { text ->
+            textMeasurer.measure(AnnotatedString(text), style = measureStyle).size.width.toFloat()
+        }?.coerceIn(32f, 320f) ?: 48f
     }
     val autoAverage = naturalLengths.filterIndexed { index, _ -> weights.getOrNull(index) == null }
         .takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 1f
