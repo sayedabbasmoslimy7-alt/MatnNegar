@@ -457,6 +457,11 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         onClick = {
                                             insertMenuExpanded = false
                                             scope.launch {
+                                                persistSnapshot()
+                                                if (!saved) {
+                                                    startupWarning = "سند فعلی ذخیره نشد؛ نمایه پیام‌ها به‌روز نشد."
+                                                    return@launch
+                                                }
                                                 userMessageResults = repository.allDocuments().flatMap { item ->
                                                     TextParser.parse(item.body).messages
                                                         .filter { it.role == "user" }
