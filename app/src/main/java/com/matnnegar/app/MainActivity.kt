@@ -1003,10 +1003,8 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                         }
                                         val selected = repository.find(item.id) ?: return@launch
                                         document = selected
-                                        sourceUri = repository.settings().firstOrNull { it.key == "document.source_uri.${selected.id}" }?.value
-                                            ?.takeIf { it.isNotBlank() }?.let(Uri::parse)
-                                        fileDirty = repository.settings().firstOrNull { it.key == "document.file_dirty.${selected.id}" }?.value
-                                            ?.toBooleanStrictOrNull() ?: (sourceUri != null)
+                                        sourceUri = null
+                                        fileDirty = true
                                         title = selected.title
                                         draft = TextFieldValue(selected.body, TextRange(selected.body.length))
                                         undo.clear()
@@ -1354,6 +1352,7 @@ private fun MatnNegarApp(importUri: Uri? = null) {
                                     draft = TextFieldValue(revision.body, TextRange(revision.body.length))
                                     editVersion++
                                     saved = false
+                                    fileDirty = true
                                     showHistory = false
                                 }) { Text("بازیابی این نسخه") }
                             }
